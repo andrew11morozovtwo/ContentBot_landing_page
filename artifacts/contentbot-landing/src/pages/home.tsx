@@ -394,7 +394,7 @@ export default function Home() {
                   },
                   {
                     q: "Можно ли попробовать бота перед оплатой тарифа?",
-                    a: "Да. Напишите в Telegram — обсудим тестовый запуск и формат, который подойдёт именно вам."
+                    a: <>Да. <a href={TELEGRAM_URL} className="text-primary hover:underline" target="_blank" rel="noopener noreferrer">Напишите в Telegram</a> — обсудим тестовый запуск и формат, который подойдёт именно вам.</>  
                   },
                   {
                     q: "Как происходит оплата?",
@@ -427,7 +427,7 @@ export default function Home() {
                 Telegram: <a href={TELEGRAM_URL} className="text-primary hover:underline">@andrew7812</a>
               </p>
               <p className="text-foreground font-medium">
-                Если у вас остались вопросы или вы хотите подобрать тариф под свои задачи — напишите в Telegram, помогу выбрать.
+                Если у вас остались вопросы или вы хотите подобрать тариф под свои задачи — <a href={TELEGRAM_URL} className="text-primary hover:underline" target="_blank" rel="noopener noreferrer">напишите в Telegram</a>, помогу выбрать.
               </p>
             </motion.div>
           </div>
