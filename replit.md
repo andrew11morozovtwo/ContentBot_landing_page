@@ -1,6 +1,6 @@
-# [Project name]
+# ContentBot Landing
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+A responsive Russian-language landing page for ContentBot — a Telegram bot that helps nutritionists, psychologists, and fitness experts turn their ideas into ready-to-publish social media posts.
 
 ## Run & Operate
 

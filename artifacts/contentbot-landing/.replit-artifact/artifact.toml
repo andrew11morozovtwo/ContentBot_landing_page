@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "ContentBot Landing"
+description = "A fully responsive Russian-language landing page for ContentBot — a Telegram bot that helps nutritionists, psychologists, and fitness experts turn their ideas and longform writing into ready-to-publish social media posts. The page includes a hero, how-it-works, target audience, case studies, pricing plans, FAQ, and footer CTA sections."
+version = "1.0.0"
+id = "artifacts/contentbot-landing"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 22824
+
+[services.development]
+run = "pnpm --filter @workspace/contentbot-landing run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/contentbot-landing", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/contentbot-landing/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "22824"
+BASE_PATH = "/"
