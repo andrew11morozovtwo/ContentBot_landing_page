@@ -1,7 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-const DATA_DIR = path.join(process.cwd(), "data");
+// Works in both dev (dist/ → ../data) and production (same dist/ → ../data)
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const DATA_DIR = path.join(__dirname, "../data");
 const KB_FILE = path.join(DATA_DIR, "knowledge_base.txt");
 const CHUNK_SIZE = 400; // approx tokens per chunk
 
