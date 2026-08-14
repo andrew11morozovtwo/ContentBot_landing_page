@@ -63,7 +63,7 @@ router.post("/", async (req, res) => {
   // Build messages array
   const systemWithContext = SYSTEM_PROMPT + context;
   const messages: ChatMessage[] = [
-    { role: "assistant", content: "Привет! Я AI-консультант по контент-ботам для экспертов. Вы даёте свои материалы и мысли, а я помогаю превратить их в готовый системный контент под ваши услуги. Давайте проверим прямо на вашей теме?" },
+    { role: "assistant", content: "Привет! Я помогу вам выбрать подходящий тариф ContentBot и ответить на любые вопросы перед покупкой. Скажите — вы уже знакомы с ботом, или рассказать, как он работает?" },
     ...(history || []).slice(-10), // last 10 messages for context window
     { role: "user", content: message },
   ];
