@@ -1,5 +1,7 @@
+import { useState } from "react";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
+import { AiConsultant } from "@/components/ai-consultant";
 import { 
   Accordion, 
   AccordionContent, 
@@ -11,6 +13,7 @@ import {
   Settings, 
   Send, 
   CheckCircle2, 
+  Sparkles,
   ArrowRight,
   TrendingUp,
   Brain,
@@ -35,8 +38,11 @@ const staggerContainer = {
 };
 
 export default function Home() {
+  const [consultantOpen, setConsultantOpen] = useState(false);
+
   return (
     <div className="min-h-[100dvh] flex flex-col bg-background font-sans overflow-x-hidden selection:bg-primary/20">
+      <AiConsultant open={consultantOpen} onClose={() => setConsultantOpen(false)} />
       
       {/* 1. Header */}
       <header className="fixed top-0 w-full z-50 bg-background/80 backdrop-blur-md border-b border-border/50">
@@ -84,10 +90,14 @@ export default function Home() {
               </motion.p>
               
               <motion.div variants={fadeUp}>
-                <Button asChild size="lg" className="rounded-full shadow-lg shadow-primary/20 hover:shadow-xl hover:shadow-primary/30 transition-all duration-300">
-                  <a href={TELEGRAM_URL} target="_blank" rel="noopener noreferrer">
-                    Запустить бота <ArrowRight className="ml-2 w-5 h-5" />
-                  </a>
+                <Button
+                  size="lg"
+                  className="rounded-full shadow-lg shadow-primary/20 hover:shadow-xl hover:shadow-primary/30 transition-all duration-300"
+                  onClick={() => setConsultantOpen(true)}
+                  data-testid="button-open-consultant"
+                >
+                  <Sparkles className="mr-2 w-5 h-5" />
+                  Включить AI консультанта
                 </Button>
               </motion.div>
             </motion.div>
