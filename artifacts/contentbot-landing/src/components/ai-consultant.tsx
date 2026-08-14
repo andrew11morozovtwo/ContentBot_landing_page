@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Send, Bot, User, Loader2, Sparkles } from "lucide-react";
+import { X, Send, Bot, User, Loader2, Sparkles, ChevronLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 interface Message {
@@ -104,14 +104,27 @@ export function AiConsultant({ open, onClose }: AiConsultantProps) {
               onClick={(e) => e.stopPropagation()}
             >
               {/* Header */}
-              <div className="flex items-center gap-3 px-4 py-3 border-b border-border bg-primary/5">
-                <div className="flex items-center justify-center w-9 h-9 rounded-full bg-primary text-primary-foreground">
-                  <Sparkles className="w-4 h-4" />
+              <div className="flex items-center gap-2 px-3 py-3 border-b border-border bg-primary/5">
+                <button
+                  onClick={onClose}
+                  className="flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors px-2 py-1 rounded-lg hover:bg-muted"
+                  aria-label="Назад"
+                  data-testid="button-consultant-back"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                  Назад
+                </button>
+
+                <div className="flex-1 flex items-center justify-center gap-2">
+                  <div className="flex items-center justify-center w-7 h-7 rounded-full bg-primary text-primary-foreground">
+                    <Sparkles className="w-3.5 h-3.5" />
+                  </div>
+                  <div>
+                    <p className="font-semibold text-sm text-foreground leading-none">AI Консультант</p>
+                    <p className="text-xs text-muted-foreground">ContentBot · онлайн</p>
+                  </div>
                 </div>
-                <div className="flex-1 min-w-0">
-                  <p className="font-semibold text-sm text-foreground leading-none">AI Консультант</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">ContentBot · онлайн</p>
-                </div>
+
                 <button
                   onClick={onClose}
                   className="flex items-center justify-center w-8 h-8 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
