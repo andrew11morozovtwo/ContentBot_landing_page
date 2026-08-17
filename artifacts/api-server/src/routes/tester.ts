@@ -8,6 +8,23 @@ const PROXYAPI_BASE = "https://api.proxyapi.ru/openai/v1";
 const DIALOG_MODEL = "gpt-4.1-mini";
 const ANALYSIS_MODEL = "gpt-4.1";
 
+// POST /api/tester/auth — verify password
+router.post("/auth", (req, res) => {
+  const { password } = req.body as { password?: string };
+  const expected = process.env.TESTER_PASSWORD;
+
+  if (!expected) {
+    // No password configured — deny access to prevent open access by accident
+    res.status(503).json({ error: "Пароль для тестера не задан. Установите переменную TESTER_PASSWORD." });
+    return;
+  }
+  if (!password?.trim() || password.trim() !== expected) {
+    res.status(401).json({ error: "Неверный пароль." });
+    return;
+  }
+  res.json({ ok: true });
+});
+
 interface ChatMessage {
   role: "user" | "assistant";
   content: string;

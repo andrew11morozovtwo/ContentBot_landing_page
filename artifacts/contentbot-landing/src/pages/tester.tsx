@@ -60,6 +60,7 @@ interface Session {
 
 const STORAGE_KEY_TOKEN = "tester_api_token";
 const STORAGE_KEY_HISTORY = "tester_sessions";
+const STORAGE_KEY_AUTH = "tester_auth";
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
 const DEFAULT_PROMPT = `Ты — AI-продажник ContentBot. ContentBot — Telegram-бот для экспертов (нутрициологов, психологов, фитнес-тренеров, коучей), который автоматически превращает мысли, тезисы и голосовые заметки в готовые посты для Telegram-канала и других соцсетей.
@@ -189,6 +190,79 @@ function SettingsModal({
   );
 }
 
+// ─── LoginGate ───────────────────────────────────────────────────────────
+
+function LoginGate({ onAuth }: { onAuth: () => void }) {
+  const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!password.trim() || loading) return;
+    setError(null);
+    setLoading(true);
+    try {
+      const res = await fetch(`${BASE}/api/tester/auth`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Неверный пароль");
+      sessionStorage.setItem(STORAGE_KEY_AUTH, "1");
+      onAuth();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Ошибка входа");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="min-h-screen bg-slate-950 flex items-center justify-center px-4">
+      <motion.div
+        initial={{ opacity: 0, y: 16 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="w-full max-w-sm"
+      >
+        <div className="text-center mb-8">
+          <div className="w-12 h-12 rounded-xl bg-blue-600 flex items-center justify-center mx-auto mb-4">
+            <Settings className="w-6 h-6 text-white" />
+          </div>
+          <h1 className="text-xl font-semibold text-white">ContentBot Tester</h1>
+          <p className="text-sm text-slate-500 mt-1">Введите пароль для доступа</p>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <Input
+            type="password"
+            placeholder="Пароль"
+            value={password}
+            onChange={(e) => { setPassword(e.target.value); setError(null); }}
+            autoFocus
+            className="bg-slate-900 border-slate-700 text-slate-100 placeholder-slate-500 focus:border-blue-500 h-11"
+          />
+          {error && (
+            <div className="flex items-center gap-2 text-red-400 text-sm px-1">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              {error}
+            </div>
+          )}
+          <Button
+            type="submit"
+            disabled={!password.trim() || loading}
+            className="w-full bg-blue-600 hover:bg-blue-700 text-white h-11 gap-2"
+          >
+            {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <ArrowRight className="w-4 h-4" />}
+            {loading ? "Проверяю…" : "Войти"}
+          </Button>
+        </form>
+      </motion.div>
+    </div>
+  );
+}
+
 // ─── CopyButton ──────────────────────────────────────────────────────────
 
 function CopyButton({ text, className = "" }: { text: string; className?: string }) {
@@ -298,6 +372,16 @@ function HistorySidebar({
 type Screen = "prompt" | "dialog" | "analysis";
 
 export default function TesterPage() {
+  const [authed, setAuthed] = useState(() => sessionStorage.getItem(STORAGE_KEY_AUTH) === "1");
+
+  if (!authed) {
+    return <LoginGate onAuth={() => setAuthed(true)} />;
+  }
+
+  return <TesterApp />;
+}
+
+function TesterApp() {
   const [screen, setScreen] = useState<Screen>("prompt");
   const [systemPrompt, setSystemPrompt] = useState(DEFAULT_PROMPT);
   const [dialog, setDialog] = useState<ChatMessage[]>([]);
