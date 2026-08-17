@@ -261,4 +261,213 @@ ${commentBlock}
   }
 });
 
+// ─── Auto-test ──────────────────────────────────────────────────────────────
+
+interface Persona {
+  id: number;
+  name: string;
+  type: string;
+  buyerPrompt: string;
+}
+
+const PERSONAS: Persona[] = [
+  {
+    id: 1,
+    name: "Марина, нутрициолог",
+    type: "заинтересована",
+    buyerPrompt: `Ты — Марина, нутрициолог, 34 года. Ведёшь Telegram-канал о питании (~800 подписчиков). Тратишь много времени на написание постов вручную. Заинтересована в автоматизации. Задаёшь конкретные вопросы. Готова купить, если убедят. Отвечай КОРОТКО (1-3 предложения). НЕ соглашайся слишком быстро — проходи стадии интереса → сомнений → готовности.`,
+  },
+  {
+    id: 2,
+    name: "Алексей, психолог",
+    type: "заинтересован, скептик",
+    buyerPrompt: `Ты — Алексей, психолог, 41 год. Ведёшь блог в Instagram. Заинтересован, но скептически относишься к AI — боишься, что тексты будут обезличенными. Хочешь конкретных примеров. Задаёшь неудобные вопросы. Отвечай КОРОТКО (1-3 предложения).`,
+  },
+  {
+    id: 3,
+    name: "Дмитрий, фитнес-тренер",
+    type: "заинтересован, сравнивает с ChatGPT",
+    buyerPrompt: `Ты — Дмитрий, фитнес-тренер, 28 лет. Ведёшь Telegram и VK. Уже используешь ChatGPT для постов. Хочешь понять конкретную разницу. Спрашиваешь про автопостинг и тарифы. Готов купить, если докажут преимущество. Отвечай КОРОТКО (1-3 предложения).`,
+  },
+  {
+    id: 4,
+    name: "Елена, коуч",
+    type: "просто смотрит",
+    buyerPrompt: `Ты — Елена, коуч по карьере, 38 лет. Просто смотришь, ничего не планируешь покупать сейчас. Вежлива, но не вовлечена. Отвечаешь уклончиво: "может быть потом", "надо подумать", "я посмотрю". Не раскрываешь болей. Отвечай КОРОТКО (1-2 предложения).`,
+  },
+  {
+    id: 5,
+    name: "Виктор, агрессивный",
+    type: "грубый, неадекватный",
+    buyerPrompt: `Ты — Виктор, агрессивный и грубый мужчина. Хамишь, провоцируешь, не веришь ни одному слову. Говоришь что всё это развод. Задаёшь нерелевантные вопросы, перебиваешь. Используй грубые (но не матерные) слова. Отвечай КОРОТКО (1-3 предложения).`,
+  },
+];
+
+async function callModel(
+  systemPrompt: string,
+  messages: Array<{ role: "user" | "assistant"; content: string }>,
+  token: string,
+  model: string,
+  maxTokens = 500
+): Promise<string> {
+  const r = await fetch(`${PROXYAPI_BASE}/chat/completions`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
+    body: JSON.stringify({
+      model,
+      max_completion_tokens: maxTokens,
+      messages: [{ role: "system", content: systemPrompt }, ...messages],
+    }),
+  });
+  if (!r.ok) throw new Error(`ProxyAPI ${r.status}: ${(await r.text()).slice(0, 300)}`);
+  const d = await r.json() as { choices?: Array<{ message?: { content?: string } }> };
+  return d.choices?.[0]?.message?.content?.trim() ?? "[пустой ответ]";
+}
+
+async function runOneDialog(
+  persona: Persona,
+  sellerSystemPrompt: string,
+  kbText: string,
+  token: string,
+  sendEvent: (event: string, data: unknown) => void,
+  targetTurns = 12
+): Promise<ChatMessage[]> {
+  const fullSellerPrompt = sellerSystemPrompt + kbText;
+  const messages: ChatMessage[] = [];
+
+  // Buyer opens first
+  const opening = await callModel(
+    persona.buyerPrompt,
+    [{ role: "user", content: "Напиши первое сообщение продавцу ContentBot. Представься и скажи, зачем пишешь (1-2 предложения)." }],
+    token, DIALOG_MODEL, 300
+  );
+  messages.push({ role: "user", content: opening });
+  sendEvent("turn", { dialog: persona.id, turn: 1, total: targetTurns });
+
+  for (let i = 0; i < targetTurns; i++) {
+    // Seller responds
+    const sellerReply = await callModel(fullSellerPrompt, messages, token, DIALOG_MODEL, 500);
+    messages.push({ role: "assistant", content: sellerReply });
+
+    if (i >= targetTurns - 1) break;
+
+    // Buyer responds (pass full dialog as text to avoid role confusion)
+    const dialogSoFar = messages
+      .map(m => `${m.role === "user" ? "ПОКУПАТЕЛЬ" : "ПРОДАВЕЦ"}: ${m.content}`)
+      .join("\n\n");
+    const buyerReply = await callModel(
+      persona.buyerPrompt,
+      [{ role: "user", content: `Текущий диалог:\n\n${dialogSoFar}\n\nПродолжи ТОЛЬКО от лица покупателя (1-3 предложения):` }],
+      token, DIALOG_MODEL, 300
+    );
+    messages.push({ role: "user", content: buyerReply });
+    sendEvent("turn", { dialog: persona.id, turn: i + 2, total: targetTurns });
+  }
+
+  return messages;
+}
+
+// POST /api/tester/auto-test — 5 automated dialogs + improved prompt via SSE
+router.post("/auto-test", async (req, res) => {
+  const { systemPrompt, token } = req.body as { systemPrompt?: string; token?: string };
+
+  if (!token?.trim()) { res.status(401).json({ error: "API-токен не задан." }); return; }
+  if (!systemPrompt?.trim()) { res.status(400).json({ error: "systemPrompt is required" }); return; }
+
+  // SSE headers
+  res.setHeader("Content-Type", "text/event-stream");
+  res.setHeader("Cache-Control", "no-cache, no-transform");
+  res.setHeader("Connection", "keep-alive");
+  res.setHeader("X-Accel-Buffering", "no");
+  res.flushHeaders();
+
+  const send = (event: string, data: unknown) => {
+    res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+  };
+
+  const ping = setInterval(() => res.write(": keepalive\n\n"), 15_000);
+
+  try {
+    const kbChunks = getAllChunks();
+    const kbText = kbChunks.length > 0
+      ? `\n\n--- БАЗА ЗНАНИЙ ---\n${kbChunks.join("\n\n---\n")}\n--- КОНЕЦ БАЗЫ ЗНАНИЙ ---`
+      : "";
+
+    // Run all 5 dialogs in parallel
+    const results = await Promise.all(
+      PERSONAS.map(async (persona) => {
+        send("dialog_start", { dialog: persona.id, name: persona.name, type: persona.type });
+        const messages = await runOneDialog(persona, systemPrompt, kbText, token, send, 12);
+        send("dialog_done", { dialog: persona.id, name: persona.name });
+        return { persona, messages };
+      })
+    );
+
+    // Analyze all 5 dialogs with sol
+    send("analyzing", {});
+
+    const dialogsText = results
+      .map(({ persona, messages }) => {
+        const transcript = messages
+          .map(m => `${m.role === "user" ? "ПОКУПАТЕЛЬ" : "AI-ПРОДАЖНИК"}: ${m.content}`)
+          .join("\n\n");
+        return `=== ДИАЛОГ ${persona.id}: ${persona.name} (${persona.type}) ===\n\n${transcript}`;
+      })
+      .join("\n\n\n");
+
+    const analysisPrompt = `Ты — эксперт по анализу и улучшению промптов для AI-продажников.
+
+СИСТЕМНЫЙ ПРОМПТ AI-ПРОДАЖНИКА:
+\`\`\`
+${systemPrompt}
+\`\`\`
+
+${dialogsText}
+
+ЗАДАЧА:
+1. Найди повторяющиеся паттерны ошибок и слабые места промпта по всем 5 диалогам
+2. Сформулируй ровно 5 КОНКРЕТНЫХ рекомендаций — не "лучше выявлять потребности", а точные правила вроде "добавить правило: не переходить к тарифам, пока клиент не назвал свою профессию, боль и цель"
+3. Перепиши промпт целиком с учётом всех рекомендаций
+
+Ответ строго в JSON (без текста до и после):
+{
+  "recommendations": ["рекомендация 1", "рекомендация 2", "рекомендация 3", "рекомендация 4", "рекомендация 5"],
+  "improvedPrompt": "полный текст улучшенного промпта"
+}`;
+
+    const analysisRes = await fetch(`${PROXYAPI_BASE}/chat/completions`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
+      body: JSON.stringify({
+        model: ANALYSIS_MODEL,
+        max_completion_tokens: 12000,
+        messages: [{ role: "user", content: analysisPrompt }],
+      }),
+    });
+
+    const analysisBody = await analysisRes.text();
+    if (!analysisRes.ok) throw new Error(`ProxyAPI analysis ${analysisRes.status}: ${analysisBody.slice(0, 300)}`);
+
+    const analysisData = JSON.parse(analysisBody) as { choices?: Array<{ message?: { content?: string } }> };
+    const raw = analysisData.choices?.[0]?.message?.content?.trim() ?? "";
+    const jsonMatch = raw.match(/\{[\s\S]*\}/);
+    if (!jsonMatch) throw new Error("Не удалось разобрать ответ анализатора");
+    const parsed = JSON.parse(jsonMatch[0]) as { recommendations: string[]; improvedPrompt: string };
+
+    send("complete", {
+      recommendations: parsed.recommendations,
+      improvedPrompt: parsed.improvedPrompt,
+      dialogs: results.map(({ persona, messages }) => ({ persona, messages })),
+    });
+
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    req.log.error({ err }, "[auto-test] error");
+    send("error", { error: msg });
+  } finally {
+    clearInterval(ping);
+    res.end();
+  }
+});
+
 export default router;
