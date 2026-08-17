@@ -367,25 +367,15 @@ async function runOneDialog(
   return messages;
 }
 
-// POST /api/tester/auto-test — 5 automated dialogs + improved prompt via SSE
+// POST /api/tester/auto-test — 5 automated dialogs + analysis, plain JSON response
 router.post("/auto-test", async (req, res) => {
   const { systemPrompt, token } = req.body as { systemPrompt?: string; token?: string };
 
   if (!token?.trim()) { res.status(401).json({ error: "API-токен не задан." }); return; }
   if (!systemPrompt?.trim()) { res.status(400).json({ error: "systemPrompt is required" }); return; }
 
-  // SSE headers
-  res.setHeader("Content-Type", "text/event-stream");
-  res.setHeader("Cache-Control", "no-cache, no-transform");
-  res.setHeader("Connection", "keep-alive");
-  res.setHeader("X-Accel-Buffering", "no");
-  res.flushHeaders();
-
-  const send = (event: string, data: unknown) => {
-    res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
-  };
-
-  const ping = setInterval(() => res.write(": keepalive\n\n"), 15_000);
+  // No-op send for backward compat with runOneDialog signature
+  const send = (_event: string, _data: unknown) => { /* no streaming */ };
 
   try {
     const kbChunks = getAllChunks();
@@ -396,15 +386,12 @@ router.post("/auto-test", async (req, res) => {
     // Run all 5 dialogs in parallel
     const results = await Promise.all(
       PERSONAS.map(async (persona) => {
-        send("dialog_start", { dialog: persona.id, name: persona.name, type: persona.type });
         const messages = await runOneDialog(persona, systemPrompt, kbText, token, send, 12);
-        send("dialog_done", { dialog: persona.id, name: persona.name });
         return { persona, messages };
       })
     );
 
     // Analyze all 5 dialogs with sol
-    send("analyzing", {});
 
     const dialogsText = results
       .map(({ persona, messages }) => {
@@ -478,7 +465,7 @@ ${dialogsText}
       }
     }
 
-    send("complete", {
+    res.json({
       recommendations: parsed.recommendations,
       improvedPrompt: parsed.improvedPrompt,
       dialogs: results.map(({ persona, messages }) => ({ persona, messages })),
@@ -487,10 +474,7 @@ ${dialogsText}
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     req.log.error({ err }, "[auto-test] error");
-    send("error", { error: msg });
-  } finally {
-    clearInterval(ping);
-    res.end();
+    res.status(502).json({ error: msg });
   }
 });
 

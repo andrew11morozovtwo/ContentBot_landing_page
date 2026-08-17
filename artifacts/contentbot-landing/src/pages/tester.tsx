@@ -509,124 +509,70 @@ function TesterApp() {
     setAutoTestProgress({
       phase: "running",
       dialogs: {
-        1: { name: "Марина, нутрициолог", type: "заинтересована", status: "pending", turn: 0, total: 12 },
-        2: { name: "Алексей, психолог", type: "заинтересован, скептик", status: "pending", turn: 0, total: 12 },
-        3: { name: "Дмитрий, фитнес-тренер", type: "сравнивает с ChatGPT", status: "pending", turn: 0, total: 12 },
-        4: { name: "Елена, коуч", type: "просто смотрит", status: "pending", turn: 0, total: 12 },
-        5: { name: "Виктор, агрессивный", type: "грубый, неадекватный", status: "pending", turn: 0, total: 12 },
+        1: { name: "Марина, нутрициолог",      type: "заинтересована",          status: "pending", turn: 0, total: 12 },
+        2: { name: "Алексей, психолог",         type: "заинтересован, скептик",  status: "pending", turn: 0, total: 12 },
+        3: { name: "Дмитрий, фитнес-тренер",   type: "сравнивает с ChatGPT",    status: "pending", turn: 0, total: 12 },
+        4: { name: "Елена, коуч",               type: "просто смотрит",          status: "pending", turn: 0, total: 12 },
+        5: { name: "Виктор, агрессивный",       type: "грубый, неадекватный",    status: "pending", turn: 0, total: 12 },
       },
     });
 
     try {
+      // Simple JSON fetch — SSE was unreliable through the Replit proxy
       const response = await fetch(`${BASE}/api/tester/auto-test`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ systemPrompt, token }),
       });
 
-      if (!response.ok || !response.body) {
-        const err = await response.json().catch(() => ({ error: "Ошибка запроса" }));
-        throw new Error(err.error ?? "Ошибка запроса");
+      const data = await response.json() as {
+        recommendations?: string[];
+        improvedPrompt?: string;
+        dialogs?: Array<{ persona: { id: number; name: string }; messages: ChatMessage[] }>;
+        error?: string;
+      };
+
+      if (!response.ok) {
+        throw new Error(data.error ?? `HTTP ${response.status}`);
       }
 
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
+      const { recommendations, improvedPrompt: newPrompt, dialogs } = data;
 
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-
-        const lines = buffer.split("\n");
-        buffer = lines.pop() ?? "";
-
-        let currentEvent = "";
-        for (const line of lines) {
-          if (line.startsWith("event: ")) {
-            currentEvent = line.slice(7).trim();
-          } else if (line.startsWith("data: ")) {
-            // Only catch JSON.parse failures (keepalive / non-JSON lines)
-            // Event-handling errors must NOT be swallowed here.
-            let data: Record<string, unknown> | null = null;
-            try {
-              data = JSON.parse(line.slice(6)) as Record<string, unknown>;
-            } catch {
-              currentEvent = "";
-              continue;
-            }
-
-            if (currentEvent === "dialog_start") {
-              const id = data.dialog as number;
-              setAutoTestProgress(prev => prev ? {
-                ...prev,
-                dialogs: { ...prev.dialogs, [id]: { ...prev.dialogs[id], status: "running" } },
-              } : prev);
-            } else if (currentEvent === "turn") {
-              const id = data.dialog as number;
-              const turn = data.turn as number;
-              setAutoTestProgress(prev => prev ? {
-                ...prev,
-                dialogs: { ...prev.dialogs, [id]: { ...prev.dialogs[id], status: "running", turn } },
-              } : prev);
-            } else if (currentEvent === "dialog_done") {
-              const id = data.dialog as number;
-              setAutoTestProgress(prev => prev ? {
-                ...prev,
-                dialogs: { ...prev.dialogs, [id]: { ...prev.dialogs[id], status: "done" } },
-              } : prev);
-            } else if (currentEvent === "analyzing") {
-              setAutoTestProgress(prev => prev ? { ...prev, phase: "analyzing" } : prev);
-            } else if (currentEvent === "complete") {
-              const recommendations = data.recommendations as string[] | undefined;
-              const newPrompt = data.improvedPrompt as string | undefined;
-              const dialogs = data.dialogs as Array<{ persona: { id: number; name: string }; messages: ChatMessage[] }> | undefined;
-
-              // Save all 5 dialogs to history
-              if (dialogs?.length) {
-                const newSessions: Session[] = dialogs.map(({ persona, messages }) => ({
-                  id: crypto.randomUUID(),
-                  date: new Date().toISOString(),
-                  promptPreview: `[Авто-тест] ${persona.name}: ${systemPrompt.slice(0, 80).replace(/\n/g, " ")}…`,
-                  score: null,
-                  systemPrompt,
-                  dialog: messages,
-                  analysis: null,
-                }));
-                // Read fresh history from localStorage to avoid stale closure
-                const freshHistory = loadHistory();
-                const updatedHistory = [...newSessions, ...freshHistory].slice(0, 20);
-                setHistory(updatedHistory);
-                saveHistory(updatedHistory);
-              }
-
-              // Merge recommendations into analysis state
-              if (recommendations?.length) {
-                setAnalysis(prev => prev ? {
-                  ...prev,
-                  recommendations,
-                } : {
-                  score: 0,
-                  what_worked: [],
-                  errors: [],
-                  prompt_problems: [],
-                  recommendations,
-                });
-              }
-
-              // Show improved prompt (even if empty — let it render "улучшен")
-              if (newPrompt) {
-                setImprovedPrompt(newPrompt);
-              }
-            } else if (currentEvent === "error") {
-              // Server reported an error — propagate to outer catch
-              throw new Error((data.error as string) ?? "Ошибка автотеста");
-            }
-
-            currentEvent = "";
-          }
-        }
+      // Save all 5 dialogs to history
+      if (dialogs?.length) {
+        const newSessions: Session[] = dialogs.map(({ persona, messages }) => ({
+          id: crypto.randomUUID(),
+          date: new Date().toISOString(),
+          promptPreview: `[Авто-тест] ${persona.name}: ${systemPrompt.slice(0, 80).replace(/\n/g, " ")}…`,
+          score: null,
+          systemPrompt,
+          dialog: messages,
+          analysis: null,
+        }));
+        const freshHistory = loadHistory();
+        const updatedHistory = [...newSessions, ...freshHistory].slice(0, 20);
+        setHistory(updatedHistory);
+        saveHistory(updatedHistory);
       }
+
+      // Merge recommendations into analysis state
+      if (recommendations?.length) {
+        setAnalysis(prev => prev ? {
+          ...prev,
+          recommendations,
+        } : {
+          score: 0,
+          what_worked: [],
+          errors: [],
+          prompt_problems: [],
+          recommendations,
+        });
+      }
+
+      if (newPrompt) {
+        setImprovedPrompt(newPrompt);
+      }
+
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
