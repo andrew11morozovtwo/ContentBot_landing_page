@@ -21,7 +21,7 @@ interface Message { id: number; role: "assistant" | "user"; text: string; }
 const WELCOME: Message = {
   id: 0,
   role: "assistant",
-  text: "Привет! Я помогу вам выбрать подходящий тариф ContentBot и ответить на любые вопросы перед покупкой. Скажите — вы уже знакомы с ботом, или рассказать, как он работает?",
+  text: "Привет! Я AI-консультант ContentBot — помогу подобрать тариф и ответить на вопросы перед покупкой.\n\nКак вас зовут и как удобнее связаться — Telegram или телефон?",
 };
 
 const API_BASE = "/api";
