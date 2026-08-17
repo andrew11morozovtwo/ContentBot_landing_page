@@ -98,6 +98,11 @@ export function searchKB(query: string, topK = 5): string[] {
   return scores.slice(0, topK).filter((s) => s.score > 0).map((s) => s.chunk.text);
 }
 
+/** Return all chunks as text (for large-context models) */
+export function getAllChunks(): string[] {
+  return chunks.map((c) => c.text);
+}
+
 export function isKBLoaded(): boolean {
   return kbLoaded;
 }

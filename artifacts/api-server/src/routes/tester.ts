@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import OpenAI from "openai";
-import { searchKB } from "../lib/knowledge-base.js";
+import { searchKB, getAllChunks } from "../lib/knowledge-base.js";
 
 const router: IRouter = Router();
 
@@ -52,10 +52,10 @@ router.post("/chat", async (req, res) => {
     return;
   }
 
-  // RAG: retrieve relevant KB chunks
-  const chunks = searchKB(message, 5);
-  const context = chunks.length > 0
-    ? `\n\n--- БАЗА ЗНАНИЙ (релевантные фрагменты) ---\n${chunks.join("\n\n---\n")}\n--- КОНЕЦ БАЗЫ ЗНАНИЙ ---`
+  // Передаём всю базу знаний — у gpt-5.6 контекст 1M токенов, KB ~5K токенов
+  const allChunks = getAllChunks();
+  const context = allChunks.length > 0
+    ? `\n\n--- БАЗА ЗНАНИЙ ---\n${allChunks.join("\n\n---\n")}\n--- КОНЕЦ БАЗЫ ЗНАНИЙ ---`
     : "";
 
   const systemWithContext = systemPrompt + context;
