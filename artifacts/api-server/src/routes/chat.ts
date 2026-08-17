@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import OpenAI from "openai";
-import { ReplitConnectors } from "@replit/connectors-sdk";
+import { Resend } from "resend";
 import { searchKB, isKBLoaded } from "../lib/knowledge-base.js";
 import { logMessage, logReset } from "../lib/chat-db.js";
 
@@ -218,33 +218,26 @@ ${transcript}
 </div>
 </body></html>`;
 
-  // Send email via Resend — create fresh instance per request so token never stale
+  // Send email via Resend SDK (direct API key from env)
   try {
-    console.log("[session-report] Sending email via Resend...");
-    const connectors = new ReplitConnectors();
-    const emailRes = await connectors.proxy("resend", "/emails", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Connection-Id": "conn_resend_01M07TXQTYP5GCFY4KQS7GZ8YH",
-      },
-      body: JSON.stringify({
-        from: "ContentBot <onboarding@resend.dev>",
-        to: ["andrew11morozov@gmail.com"],
-        subject: `📋 Диалог завершён — ContentBot AI [${dateStr}]`,
-        html,
-      }),
+    console.log("[session-report] Sending email via Resend SDK...");
+    const resend = new Resend(process.env.RESEND_API_KEY);
+    const { data, error } = await resend.emails.send({
+      from: "ContentBot <onboarding@resend.dev>",
+      to: ["andrew11morozov@gmail.com"],
+      subject: `📋 Диалог завершён — ContentBot AI [${dateStr}]`,
+      html,
     });
-    const emailData = await emailRes.json() as { id?: string; name?: string; message?: string; statusCode?: number };
-    console.log("[session-report] Resend response status:", emailRes.status, "body:", JSON.stringify(emailData));
-    if (!emailRes.ok) {
-      res.status(502).json({ error: `Email send failed: ${JSON.stringify(emailData)}` });
+    if (error) {
+      console.error("[session-report] Resend error:", JSON.stringify(error));
+      res.status(502).json({ error: `Email send failed: ${JSON.stringify(error)}` });
       return;
     }
-    res.json({ ok: true, emailId: emailData.id });
+    console.log("[session-report] Email sent OK, id:", data?.id);
+    res.json({ ok: true, emailId: data?.id });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    console.error("[session-report] Email send exception:", msg);
+    console.error("[session-report] Email exception:", msg);
     res.status(502).json({ error: `Email send failed: ${msg}` });
   }
 });
