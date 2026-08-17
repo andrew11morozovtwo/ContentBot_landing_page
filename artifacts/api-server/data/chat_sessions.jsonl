@@ -54,3 +54,8 @@
 {"sessionId":"cdca7397-7dae-42f4-8fb5-33d104f1f097","timestamp":"2026-08-17T12:34:41.979Z","role":"assistant","text":"Спасибо! Я передам ваш контакт менеджеру Андрею. Он свяжется с вами в ближайшее время, чтобы всё оформить. Если появятся вопросы, пишите! 😊","event":"message"}
 {"sessionId":"cdca7397-7dae-42f4-8fb5-33d104f1f097","timestamp":"2026-08-17T12:34:54.057Z","role":"user","text":"Звонте, я жду.","event":"message"}
 {"sessionId":"cdca7397-7dae-42f4-8fb5-33d104f1f097","timestamp":"2026-08-17T12:34:55.756Z","role":"assistant","text":"Я — бот и сам звонить не могу, но уже передал ваш номер менеджеру Андрею. Он свяжется с вами в ближайшее время. Если что-то срочное, можете написать ему напрямую: @andrew7812. 😊","event":"message"}
+{"sessionId":"cdca7397-7dae-42f4-8fb5-33d104f1f097","timestamp":"2026-08-17T12:44:00.808Z","role":"assistant","text":"","event":"reset"}
+{"sessionId":"17a19210-2e1c-42fb-961b-4ebb40cb070a","timestamp":"2026-08-17T12:44:08.647Z","role":"user","text":"Добрый день","event":"message"}
+{"sessionId":"17a19210-2e1c-42fb-961b-4ebb40cb070a","timestamp":"2026-08-17T12:44:09.880Z","role":"assistant","text":"Добрый день! Рада помочь вам разобраться с ContentBot. Расскажите, что вас интересует?","event":"message"}
+{"sessionId":"17a19210-2e1c-42fb-961b-4ebb40cb070a","timestamp":"2026-08-17T12:44:20.106Z","role":"user","text":"Ты кто?","event":"message"}
+{"sessionId":"17a19210-2e1c-42fb-961b-4ebb40cb070a","timestamp":"2026-08-17T12:44:21.773Z","role":"assistant","text":"Я — консультант по продукту ContentBot. Помогаю разобраться, как бот превращает ваши мысли и тезисы в готовые посты для Telegram и соцсетей. Чем могу помочь?","event":"message"}

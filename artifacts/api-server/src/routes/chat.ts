@@ -4,8 +4,6 @@ import { ReplitConnectors } from "@replit/connectors-sdk";
 import { searchKB, isKBLoaded } from "../lib/knowledge-base.js";
 import { logMessage, logReset } from "../lib/chat-db.js";
 
-const connectors = new ReplitConnectors();
-
 const router: IRouter = Router();
 
 const PROXYAPI_BASE = "https://api.proxyapi.ru/openai/v1";
@@ -220,9 +218,10 @@ ${transcript}
 </div>
 </body></html>`;
 
-  // Send email via Resend
+  // Send email via Resend — create fresh instance per request so token never stale
   try {
     console.log("[session-report] Sending email via Resend...");
+    const connectors = new ReplitConnectors();
     const emailRes = await connectors.proxy("resend", "/emails", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
