@@ -1,7 +1,10 @@
 import { Router, type IRouter } from "express";
 import OpenAI from "openai";
+import { ReplitConnectors } from "@replit/connectors-sdk";
 import { searchKB, isKBLoaded } from "../lib/knowledge-base.js";
 import { logMessage, logReset } from "../lib/chat-db.js";
+
+const connectors = new ReplitConnectors();
 
 const router: IRouter = Router();
 
@@ -97,6 +100,146 @@ router.post("/reset", (req, res) => {
   const { sessionId } = req.body as { sessionId?: string };
   if (sessionId) logReset(sessionId);
   res.json({ ok: true });
+});
+
+// POST /api/chat/session-report
+// Analyzes the finished dialog and emails a report to the owner.
+router.post("/session-report", async (req, res) => {
+  const { history, token, sessionId } = req.body as {
+    history?: Array<{ role: string; text: string }>;
+    token?: string;
+    sessionId?: string;
+  };
+
+  if (!history || history.length === 0) {
+    res.status(400).json({ error: "history is required" });
+    return;
+  }
+  if (!token?.trim()) {
+    res.status(400).json({ error: "token is required" });
+    return;
+  }
+
+  // Build readable transcript
+  const transcript = history
+    .map((m) => `${m.role === "user" ? "👤 Посетитель" : "🤖 AI"}: ${m.text}`)
+    .join("\n\n");
+
+  // Analyze with AI
+  const analysisPrompt = `Ты — аналитик диалогов продаж. Проанализируй диалог AI-консультанта ContentBot с посетителем сайта и составь структурированный отчёт.
+
+ДИАЛОГ:
+${transcript}
+
+Напиши отчёт строго по структуре (используй эмодзи и заголовки):
+
+**👤 Посетитель**
+— Что известно о человеке (профессия, опыт, контекст — если упоминал)
+
+**❓ Что спрашивал**
+— Краткий список главных вопросов и тем
+
+**💡 Потребности и боли**
+— Что хочет решить, что важно, какие сомнения
+
+**📊 Уровень интереса**
+— Оценка: холодный / тёплый / горячий + обоснование
+
+**✅ Что удалось выяснить**
+— Ключевые инсайты о клиенте
+
+**🎯 Рекомендация**
+— Что стоит сделать: например, написать лично, отправить демо, дать скидку и т.д.
+
+Пиши коротко и по делу. Без воды.`;
+
+  let analysis = "";
+  try {
+    const client = new OpenAI({ apiKey: token, baseURL: "https://api.proxyapi.ru/openai/v1" });
+    const completion = await client.chat.completions.create({
+      model: "gpt-4o",
+      temperature: 0.3,
+      max_tokens: 800,
+      messages: [{ role: "user", content: analysisPrompt }],
+    });
+    analysis = completion.choices[0]?.message?.content?.trim() ?? "";
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    res.status(502).json({ error: `AI analysis failed: ${msg}` });
+    return;
+  }
+
+  // Format email HTML
+  const sessionLabel = sessionId ? `<code style="font-size:12px;color:#888">${sessionId}</code>` : "—";
+  const dateStr = new Date().toLocaleString("ru-RU", { timeZone: "Europe/Moscow" });
+  const transcriptHtml = history
+    .map((m) => {
+      const isUser = m.role === "user";
+      return `<div style="margin:8px 0;display:flex;gap:8px;justify-content:${isUser ? "flex-end" : "flex-start"}">
+        <div style="max-width:80%;padding:10px 14px;border-radius:14px;font-size:14px;line-height:1.5;
+          background:${isUser ? "#6366f1" : "#f1f5f9"};color:${isUser ? "#fff" : "#1e293b"}">
+          <strong>${isUser ? "👤 Посетитель" : "🤖 AI"}</strong><br/>${m.text.replace(/\n/g, "<br/>")}
+        </div>
+      </div>`;
+    })
+    .join("");
+
+  const analysisHtml = analysis
+    .split("\n")
+    .map((line) => {
+      if (line.startsWith("**") && line.endsWith("**"))
+        return `<h3 style="margin:16px 0 6px;font-size:15px;color:#1e293b">${line.replace(/\*\*/g, "")}</h3>`;
+      if (line.startsWith("— "))
+        return `<p style="margin:4px 0 4px 12px;font-size:14px;color:#334155">${line}</p>`;
+      return line ? `<p style="margin:4px 0;font-size:14px;color:#334155">${line}</p>` : "<br/>";
+    })
+    .join("");
+
+  const html = `<!DOCTYPE html><html><body style="margin:0;padding:0;font-family:system-ui,sans-serif;background:#f8fafc">
+<div style="max-width:640px;margin:32px auto;background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 2px 16px rgba(0,0,0,0.08)">
+  <div style="background:linear-gradient(135deg,#6366f1,#8b5cf6);padding:24px 32px;color:#fff">
+    <h1 style="margin:0;font-size:20px">📋 Отчёт о диалоге</h1>
+    <p style="margin:6px 0 0;opacity:.85;font-size:14px">ContentBot AI-консультант · ${dateStr} МСК</p>
+    <p style="margin:4px 0 0;opacity:.7;font-size:12px">Сессия: ${sessionLabel}</p>
+  </div>
+  <div style="padding:24px 32px">
+    <h2 style="margin:0 0 16px;font-size:16px;color:#6366f1">🧠 Анализ AI</h2>
+    ${analysisHtml}
+  </div>
+  <div style="padding:0 32px 32px">
+    <h2 style="margin:0 0 16px;font-size:16px;color:#6366f1">💬 Полный диалог</h2>
+    <div style="background:#f8fafc;border-radius:12px;padding:16px">
+      ${transcriptHtml}
+    </div>
+  </div>
+  <div style="padding:16px 32px;border-top:1px solid #f1f5f9;font-size:12px;color:#94a3b8;text-align:center">
+    ContentBot · Андрей Морозов · @andrew7812
+  </div>
+</div>
+</body></html>`;
+
+  // Send email via Resend
+  try {
+    const emailRes = await connectors.proxy("resend", "/emails", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        from: "ContentBot <onboarding@resend.dev>",
+        to: ["mo_andrew@internet.ru"],
+        subject: `📋 Диалог завершён — ContentBot AI [${dateStr}]`,
+        html,
+      }),
+    });
+    const emailData = await emailRes.json() as { id?: string; error?: string };
+    if (!emailRes.ok) {
+      res.status(502).json({ error: `Email send failed: ${JSON.stringify(emailData)}` });
+      return;
+    }
+    res.json({ ok: true, emailId: emailData.id });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    res.status(502).json({ error: `Email send failed: ${msg}` });
+  }
 });
 
 export default router;

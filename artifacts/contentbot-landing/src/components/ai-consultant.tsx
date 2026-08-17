@@ -120,7 +120,7 @@ export function AiConsultant({ open, onClose }: AiConsultantProps) {
   }, [messages, loading]);
 
   useEffect(() => {
-    const handler = (e: KeyboardEvent) => { if (e.key === "Escape" && !settingsOpen) onClose(); };
+    const handler = (e: KeyboardEvent) => { if (e.key === "Escape" && !settingsOpen) handleClose(); };
     if (open) window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
   }, [open, onClose, settingsOpen]);
@@ -171,7 +171,27 @@ export function AiConsultant({ open, onClose }: AiConsultantProps) {
     }
   };
 
+  const handleClose = () => {
+    sendReport(messages);
+    onClose();
+  };
+
+  // Fire-and-forget: send session report if there's a real conversation
+  const sendReport = (msgs: Message[]) => {
+    const realMsgs = msgs.filter((m) => m.id !== 0); // exclude welcome message
+    if (realMsgs.length === 0) return;
+    const token = loadToken();
+    if (!token) return;
+    const history = msgs.map((m) => ({ role: m.role, text: m.text }));
+    fetch(`${API_BASE}/chat/session-report`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ history, token, sessionId: getSessionId() }),
+    }).catch(() => {});
+  };
+
   const handleReset = async () => {
+    sendReport(messages);
     await fetch(`${API_BASE}/chat/reset`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -197,7 +217,7 @@ export function AiConsultant({ open, onClose }: AiConsultantProps) {
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
             className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm"
-            onClick={onClose}
+            onClick={handleClose}
           />
 
           {/* Dialog */}
@@ -241,7 +261,7 @@ export function AiConsultant({ open, onClose }: AiConsultantProps) {
                 </button>
                 {/* Close */}
                 <button
-                  onClick={onClose}
+                  onClick={handleClose}
                   className="flex items-center justify-center w-8 h-8 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
                   aria-label="Закрыть"
                 >
