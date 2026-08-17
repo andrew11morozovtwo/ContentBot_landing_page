@@ -20,3 +20,4 @@
 {"sessionId":"5fa41ae9-a6ef-42fa-970b-cd034d252199","timestamp":"2026-08-14T11:08:33.801Z","role":"assistant","text":"Добрый день! Чем могу помочь? Хотите узнать больше о ContentBot или проверить его работу на вашем материале?","event":"message"}
 {"sessionId":"8695a0f0-6f61-4889-9396-341de999791f","timestamp":"2026-08-17T07:09:59.184Z","role":"user","text":"добрый день","event":"message"}
 {"sessionId":"8695a0f0-6f61-4889-9396-341de999791f","timestamp":"2026-08-17T07:10:01.429Z","role":"assistant","text":"Добрый день! Чем могу помочь? Хотите узнать больше о ContentBot или протестировать его на вашем материале?","event":"message"}
+{"sessionId":"8695a0f0-6f61-4889-9396-341de999791f","timestamp":"2026-08-17T07:25:04.349Z","role":"assistant","text":"","event":"reset"}
