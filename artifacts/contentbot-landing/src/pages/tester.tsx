@@ -546,38 +546,44 @@ function TesterApp() {
           if (line.startsWith("event: ")) {
             currentEvent = line.slice(7).trim();
           } else if (line.startsWith("data: ")) {
+            // Only catch JSON.parse failures (keepalive / non-JSON lines)
+            // Event-handling errors must NOT be swallowed here.
+            let data: Record<string, unknown> | null = null;
             try {
-              const data = JSON.parse(line.slice(6)) as Record<string, unknown>;
+              data = JSON.parse(line.slice(6)) as Record<string, unknown>;
+            } catch {
+              currentEvent = "";
+              continue;
+            }
 
-              if (currentEvent === "dialog_start") {
-                const id = data.dialog as number;
-                setAutoTestProgress(prev => prev ? {
-                  ...prev,
-                  dialogs: { ...prev.dialogs, [id]: { ...prev.dialogs[id], status: "running" } },
-                } : prev);
-              } else if (currentEvent === "turn") {
-                const id = data.dialog as number;
-                const turn = data.turn as number;
-                setAutoTestProgress(prev => prev ? {
-                  ...prev,
-                  dialogs: { ...prev.dialogs, [id]: { ...prev.dialogs[id], status: "running", turn } },
-                } : prev);
-              } else if (currentEvent === "dialog_done") {
-                const id = data.dialog as number;
-                setAutoTestProgress(prev => prev ? {
-                  ...prev,
-                  dialogs: { ...prev.dialogs, [id]: { ...prev.dialogs[id], status: "done" } },
-                } : prev);
-              } else if (currentEvent === "analyzing") {
-                setAutoTestProgress(prev => prev ? { ...prev, phase: "analyzing" } : prev);
-              } else if (currentEvent === "complete") {
-                const { recommendations, improvedPrompt: newPrompt, dialogs } = data as {
-                  recommendations: string[];
-                  improvedPrompt: string;
-                  dialogs: Array<{ persona: { id: number; name: string }; messages: ChatMessage[] }>;
-                };
+            if (currentEvent === "dialog_start") {
+              const id = data.dialog as number;
+              setAutoTestProgress(prev => prev ? {
+                ...prev,
+                dialogs: { ...prev.dialogs, [id]: { ...prev.dialogs[id], status: "running" } },
+              } : prev);
+            } else if (currentEvent === "turn") {
+              const id = data.dialog as number;
+              const turn = data.turn as number;
+              setAutoTestProgress(prev => prev ? {
+                ...prev,
+                dialogs: { ...prev.dialogs, [id]: { ...prev.dialogs[id], status: "running", turn } },
+              } : prev);
+            } else if (currentEvent === "dialog_done") {
+              const id = data.dialog as number;
+              setAutoTestProgress(prev => prev ? {
+                ...prev,
+                dialogs: { ...prev.dialogs, [id]: { ...prev.dialogs[id], status: "done" } },
+              } : prev);
+            } else if (currentEvent === "analyzing") {
+              setAutoTestProgress(prev => prev ? { ...prev, phase: "analyzing" } : prev);
+            } else if (currentEvent === "complete") {
+              const recommendations = data.recommendations as string[] | undefined;
+              const newPrompt = data.improvedPrompt as string | undefined;
+              const dialogs = data.dialogs as Array<{ persona: { id: number; name: string }; messages: ChatMessage[] }> | undefined;
 
-                // Save all 5 dialogs to history
+              // Save all 5 dialogs to history
+              if (dialogs?.length) {
                 const newSessions: Session[] = dialogs.map(({ persona, messages }) => ({
                   id: crypto.randomUUID(),
                   date: new Date().toISOString(),
@@ -587,31 +593,36 @@ function TesterApp() {
                   dialog: messages,
                   analysis: null,
                 }));
-                const updatedHistory = [...newSessions, ...history].slice(0, 20);
+                // Read fresh history from localStorage to avoid stale closure
+                const freshHistory = loadHistory();
+                const updatedHistory = [...newSessions, ...freshHistory].slice(0, 20);
                 setHistory(updatedHistory);
                 saveHistory(updatedHistory);
-
-                // Show recommendations as analysis-like object + improved prompt
-                setAutoTestProgress(prev => prev ? { ...prev, phase: "analyzing" } : prev);
-                if (recommendations?.length) {
-                  setAnalysis(prev => prev ? {
-                    ...prev,
-                    recommendations,
-                  } : {
-                    score: 0,
-                    what_worked: [],
-                    errors: [],
-                    prompt_problems: [],
-                    recommendations,
-                  });
-                }
-                setImprovedPrompt(newPrompt);
-              } else if (currentEvent === "error") {
-                throw new Error((data.error as string) ?? "Ошибка автотеста");
               }
-            } catch (parseErr) {
-              // ignore parse errors for keepalive lines
+
+              // Merge recommendations into analysis state
+              if (recommendations?.length) {
+                setAnalysis(prev => prev ? {
+                  ...prev,
+                  recommendations,
+                } : {
+                  score: 0,
+                  what_worked: [],
+                  errors: [],
+                  prompt_problems: [],
+                  recommendations,
+                });
+              }
+
+              // Show improved prompt (even if empty — let it render "улучшен")
+              if (newPrompt) {
+                setImprovedPrompt(newPrompt);
+              }
+            } else if (currentEvent === "error") {
+              // Server reported an error — propagate to outer catch
+              throw new Error((data.error as string) ?? "Ошибка автотеста");
             }
+
             currentEvent = "";
           }
         }

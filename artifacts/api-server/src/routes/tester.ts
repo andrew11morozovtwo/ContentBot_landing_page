@@ -450,9 +450,33 @@ ${dialogsText}
 
     const analysisData = JSON.parse(analysisBody) as { choices?: Array<{ message?: { content?: string } }> };
     const raw = analysisData.choices?.[0]?.message?.content?.trim() ?? "";
+
+    req.log.info({ rawSlice: raw.slice(0, 300) }, "[auto-test] sol raw response");
+
     const jsonMatch = raw.match(/\{[\s\S]*\}/);
-    if (!jsonMatch) throw new Error("Не удалось разобрать ответ анализатора");
-    const parsed = JSON.parse(jsonMatch[0]) as { recommendations: string[]; improvedPrompt: string };
+    if (!jsonMatch) throw new Error(`Не удалось найти JSON в ответе анализатора. Начало ответа: ${raw.slice(0, 200)}`);
+
+    // The model sometimes emits literal newlines inside JSON strings which is invalid.
+    // Sanitize by replacing bare control characters inside string values before parsing.
+    let jsonStr = jsonMatch[0];
+    let parsed: { recommendations: string[]; improvedPrompt: string };
+    try {
+      parsed = JSON.parse(jsonStr) as { recommendations: string[]; improvedPrompt: string };
+    } catch {
+      // Fallback: sanitize control characters inside JSON strings
+      // Replace literal \n / \r / \t that appear inside quoted strings
+      jsonStr = jsonStr.replace(/("(?:[^"\\]|\\.)*")/gs, (match) =>
+        match
+          .replace(/\n/g, "\\n")
+          .replace(/\r/g, "\\r")
+          .replace(/\t/g, "\\t")
+      );
+      try {
+        parsed = JSON.parse(jsonStr) as { recommendations: string[]; improvedPrompt: string };
+      } catch (e2) {
+        throw new Error(`JSON.parse провалился даже после санации: ${String(e2)}. Первые 500 символов: ${jsonStr.slice(0, 500)}`);
+      }
+    }
 
     send("complete", {
       recommendations: parsed.recommendations,
