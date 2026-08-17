@@ -163,8 +163,10 @@ ${transcript}
       messages: [{ role: "user", content: analysisPrompt }],
     });
     analysis = completion.choices[0]?.message?.content?.trim() ?? "";
+    console.log("[session-report] AI analysis OK, length:", analysis.length);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
+    console.error("[session-report] AI analysis FAILED:", msg);
     res.status(502).json({ error: `AI analysis failed: ${msg}` });
     return;
   }
@@ -220,17 +222,19 @@ ${transcript}
 
   // Send email via Resend
   try {
+    console.log("[session-report] Sending email via Resend...");
     const emailRes = await connectors.proxy("resend", "/emails", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         from: "ContentBot <onboarding@resend.dev>",
-        to: ["mo_andrew@internet.ru"],
+        to: ["andrew11morozov@gmail.com"],
         subject: `📋 Диалог завершён — ContentBot AI [${dateStr}]`,
         html,
       }),
     });
-    const emailData = await emailRes.json() as { id?: string; error?: string };
+    const emailData = await emailRes.json() as { id?: string; name?: string; message?: string; statusCode?: number };
+    console.log("[session-report] Resend response status:", emailRes.status, "body:", JSON.stringify(emailData));
     if (!emailRes.ok) {
       res.status(502).json({ error: `Email send failed: ${JSON.stringify(emailData)}` });
       return;
@@ -238,6 +242,7 @@ ${transcript}
     res.json({ ok: true, emailId: emailData.id });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
+    console.error("[session-report] Email send exception:", msg);
     res.status(502).json({ error: `Email send failed: ${msg}` });
   }
 });
