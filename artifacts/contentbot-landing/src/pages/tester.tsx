@@ -529,10 +529,15 @@ function TesterApp() {
       const { jobId } = startData;
       if (!jobId) throw new Error("Сервер не вернул jobId");
 
-      // Step 2: poll every 5 seconds until done or error
-      const poll = async (): Promise<void> => {
-        const statusRes = await fetch(`${BASE}/api/tester/auto-test/status/${jobId}`);
-        const statusData = await statusRes.json() as {
+      // Step 2: poll every 5 seconds until done or error (iterative, no recursion)
+      while (true) {
+        await new Promise(resolve => setTimeout(resolve, 5000));
+
+        const statusRes = await fetch(`${BASE}/api/tester/auto-test/status/${jobId}`, {
+          cache: "no-store",
+        });
+
+        let statusData: {
           status: "running" | "done" | "error";
           phase?: "dialogs" | "analyzing";
           dialogsDone?: number;
@@ -541,9 +546,15 @@ function TesterApp() {
           dialogs?: Array<{ persona: { id: number; name: string }; messages: ChatMessage[] }>;
           error?: string;
         };
+        try {
+          statusData = await statusRes.json();
+        } catch {
+          // Body parse failed — skip this poll cycle
+          continue;
+        }
 
-        if (!statusRes.ok || statusData.status === "error") {
-          throw new Error(statusData.error ?? `HTTP ${statusRes.status}`);
+        if (statusData.status === "error") {
+          throw new Error(statusData.error ?? "Ошибка автотеста на сервере");
         }
 
         if (statusData.status === "running") {
@@ -552,25 +563,23 @@ function TesterApp() {
           const done = statusData.dialogsDone ?? 0;
           setAutoTestProgress(prev => {
             if (!prev) return prev;
-            const updated = { ...prev, phase: phase === "analyzing" ? "analyzing" as const : "running" as const };
-            // Mark dialogs as done based on count
-            const dialogIds = [1, 2, 3, 4, 5];
             const newDialogs = { ...prev.dialogs };
-            dialogIds.forEach((id, idx) => {
+            ([1, 2, 3, 4, 5] as const).forEach((id, idx) => {
               if (idx < done) {
                 newDialogs[id] = { ...newDialogs[id], status: "done" };
               } else if (idx === done && phase === "dialogs") {
                 newDialogs[id] = { ...newDialogs[id], status: "running" };
               }
             });
-            return { ...updated, dialogs: newDialogs };
+            return {
+              phase: phase === "analyzing" ? "analyzing" : "running",
+              dialogs: newDialogs,
+            };
           });
-          // Schedule next poll
-          await new Promise(resolve => setTimeout(resolve, 5000));
-          return poll();
+          continue; // next poll
         }
 
-        // status === "done"
+        // status === "done" — apply results
         const { recommendations, improvedPrompt: newPrompt, dialogs } = statusData;
 
         if (dialogs?.length) {
@@ -590,24 +599,18 @@ function TesterApp() {
         }
 
         if (recommendations?.length) {
-          setAnalysis(prev => prev ? {
-            ...prev,
-            recommendations,
-          } : {
-            score: 0,
-            what_worked: [],
-            errors: [],
-            prompt_problems: [],
-            recommendations,
-          });
+          setAnalysis(prev => prev
+            ? { ...prev, recommendations }
+            : { score: 0, what_worked: [], errors: [], prompt_problems: [], recommendations }
+          );
         }
 
         if (newPrompt) {
           setImprovedPrompt(newPrompt);
         }
-      };
 
-      await poll();
+        break; // done — exit loop
+      }
 
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -1008,6 +1011,14 @@ function TesterApp() {
       <div className="flex flex-1 overflow-hidden">
         {/* Analysis Content */}
         <main className="flex-1 overflow-y-auto p-6">
+          {/* Error banner — visible on analysis screen too */}
+          {error && (
+            <div className="mb-4 px-4 py-3 rounded-lg bg-red-500/10 border border-red-500/30 text-red-400 text-sm flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              {error}
+              <button onClick={() => setError(null)} className="ml-auto text-red-400/60 hover:text-red-400">✕</button>
+            </div>
+          )}
           {!analysis ? (
             <div className="flex flex-col items-center justify-center h-full text-slate-500">
               <Loader2 className="w-8 h-8 animate-spin mb-3" />

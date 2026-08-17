@@ -496,8 +496,12 @@ router.post("/auto-test/start", (req, res) => {
   res.json({ jobId });
 });
 
-// GET /api/tester/auto-test/status/:jobId — poll for result
+// GET /api/tester/auto-test/status/:jobId — poll for result (no-cache)
 router.get("/auto-test/status/:jobId", (req, res) => {
+  // Prevent all caching so clients always get a fresh response
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+  res.setHeader("Pragma", "no-cache");
+
   const job = autoTestJobs.get(req.params.jobId);
   if (!job) { res.status(404).json({ error: "Задание не найдено. Возможно, сервер был перезапущен." }); return; }
 
@@ -511,7 +515,7 @@ router.get("/auto-test/status/:jobId", (req, res) => {
   }
 
   if (job.status === "error") {
-    res.status(502).json({ status: "error", error: job.error });
+    res.status(200).json({ status: "error", error: job.error });
     return;
   }
 
