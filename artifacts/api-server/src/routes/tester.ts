@@ -224,14 +224,30 @@ ${commentBlock}
 - Промпт должен быть готов к немедленному использованию`;
 
   try {
-    const client = new OpenAI({ apiKey: token, baseURL: PROXYAPI_BASE });
-    const completion = await client.chat.completions.create({
-      model: IMPROVE_MODEL,
-      max_completion_tokens: 4000,
-      messages: [{ role: "user", content: improvePrompt }],
+    // Raw fetch чтобы видеть точный HTTP-ответ ProxyAPI
+    const proxyRes = await fetch(`${PROXYAPI_BASE}/chat/completions`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        model: IMPROVE_MODEL,
+        max_completion_tokens: 2000,
+        messages: [{ role: "user", content: improvePrompt }],
+      }),
     });
 
-    const improvedPrompt = completion.choices[0]?.message?.content?.trim() ?? "";
+    const rawBody = await proxyRes.text();
+    req.log.info({ proxyStatus: proxyRes.status, proxyBody: rawBody.slice(0, 500) }, "[tester/improve] ProxyAPI response");
+
+    if (!proxyRes.ok) {
+      res.status(502).json({ error: `ProxyAPI ${proxyRes.status}: ${rawBody.slice(0, 200)}` });
+      return;
+    }
+
+    const data = JSON.parse(rawBody) as { choices?: Array<{ message?: { content?: string } }> };
+    const improvedPrompt = data.choices?.[0]?.message?.content?.trim() ?? "";
     if (!improvedPrompt) {
       res.status(502).json({ error: "Модель вернула пустой ответ. Попробуйте ещё раз." });
       return;
@@ -239,11 +255,9 @@ ${commentBlock}
 
     res.json({ improvedPrompt });
   } catch (err: unknown) {
-    const e = err as Record<string, unknown>;
-    // console.log (stdout) чтобы попасть в логи воркфлоу (stderr не виден)
-    console.log("[tester/improve] ProxyAPI error:", JSON.stringify({ status: e["status"], error: e["error"], message: e["message"] }));
     const msg = err instanceof Error ? err.message : String(err);
-    res.status(502).json({ error: `Ошибка LLM (${ANALYSIS_MODEL}): ${msg}` });
+    req.log.error({ err }, "[tester/improve] fetch error");
+    res.status(502).json({ error: `Ошибка запроса: ${msg}` });
   }
 });
 
