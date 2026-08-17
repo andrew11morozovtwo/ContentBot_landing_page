@@ -147,4 +147,82 @@ ${dialogText}
   }
 });
 
+// POST /api/tester/improve
+router.post("/improve", async (req, res) => {
+  const { systemPrompt, analysis, userComment, token } = req.body as {
+    systemPrompt?: string;
+    analysis?: {
+      score: number;
+      errors: string[];
+      prompt_problems: string[];
+      recommendations: string[];
+    };
+    userComment?: string;
+    token?: string;
+  };
+
+  if (!token?.trim()) {
+    res.status(401).json({ error: "API-токен не задан." });
+    return;
+  }
+  if (!systemPrompt?.trim()) {
+    res.status(400).json({ error: "systemPrompt is required" });
+    return;
+  }
+  if (!analysis) {
+    res.status(400).json({ error: "analysis is required" });
+    return;
+  }
+
+  const problemsBlock = analysis.prompt_problems.map((p, i) => `${i + 1}. ${p}`).join("\n");
+  const recsBlock = analysis.recommendations.map((r, i) => `${i + 1}. ${r}`).join("\n");
+  const commentBlock = userComment?.trim()
+    ? `\nДОПОЛНИТЕЛЬНЫЕ ЗАМЕЧАНИЯ ПОЛЬЗОВАТЕЛЯ:\n${userComment.trim()}`
+    : "";
+
+  const improvePrompt = `Ты — эксперт по написанию промптов для AI-продажников. Твоя задача — улучшить исходный промпт на основе выявленных проблем и конкретных рекомендаций.
+
+ИСХОДНЫЙ ПРОМПТ:
+\`\`\`
+${systemPrompt}
+\`\`\`
+
+ВЫЯВЛЕННЫЕ ПРОБЛЕМЫ ПРОМПТА:
+${problemsBlock}
+
+РЕКОМЕНДАЦИИ ПО УЛУЧШЕНИЮ:
+${recsBlock}
+${commentBlock}
+
+ЗАДАЧА:
+Перепиши промпт, устранив все выявленные проблемы и применив все рекомендации. Если есть дополнительные замечания пользователя — учти их в первую очередь.
+
+ТРЕБОВАНИЯ К РЕЗУЛЬТАТУ:
+- Сохрани структуру и стиль оригинального промпта (разделы, форматирование)
+- Добавь/измени конкретные правила, а не абстрактные инструкции
+- Не добавляй пояснений до или после промпта — верни ТОЛЬКО улучшенный промпт
+- Промпт должен быть готов к немедленному использованию`;
+
+  try {
+    const client = new OpenAI({ apiKey: token, baseURL: PROXYAPI_BASE });
+    const completion = await client.chat.completions.create({
+      model: ANALYSIS_MODEL,
+      temperature: 0.3,
+      max_tokens: 2000,
+      messages: [{ role: "user", content: improvePrompt }],
+    });
+
+    const improvedPrompt = completion.choices[0]?.message?.content?.trim() ?? "";
+    if (!improvedPrompt) {
+      res.status(502).json({ error: "Модель вернула пустой ответ. Попробуйте ещё раз." });
+      return;
+    }
+
+    res.json({ improvedPrompt });
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : String(err);
+    res.status(502).json({ error: `Ошибка LLM: ${msg}` });
+  }
+});
+
 export default router;

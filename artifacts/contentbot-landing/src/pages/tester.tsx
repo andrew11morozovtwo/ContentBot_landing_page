@@ -26,6 +26,7 @@ import {
   Loader2,
   Eye,
   ChevronRight,
+  Sparkles,
 } from "lucide-react";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -278,6 +279,9 @@ export default function TesterPage() {
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
+  const [improving, setImproving] = useState(false);
+  const [improvedPrompt, setImprovedPrompt] = useState<string | null>(null);
+  const [userComment, setUserComment] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [currentSessionId] = useState(() => crypto.randomUUID());
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -326,6 +330,49 @@ export default function TesterPage() {
     } finally {
       setSending(false);
     }
+  }
+
+  // ── Improve prompt ─────────────────────────────────────────────────────
+
+  async function runImprove() {
+    if (!analysis) return;
+    setError(null);
+    setImprovedPrompt(null);
+
+    const token = loadToken();
+    if (!token) {
+      setError("Введите API-токен в настройках (⚙️).");
+      setSettingsOpen(true);
+      return;
+    }
+
+    setImproving(true);
+    try {
+      const res = await fetch(`${BASE}/api/tester/improve`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ systemPrompt, analysis, userComment, token }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Неизвестная ошибка");
+      setImprovedPrompt(data.improvedPrompt);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setImproving(false);
+    }
+  }
+
+  function applyImprovedPrompt() {
+    if (!improvedPrompt) return;
+    setSystemPrompt(improvedPrompt);
+    setDialog([]);
+    setAnalysis(null);
+    setImprovedPrompt(null);
+    setUserComment("");
+    setError(null);
+    setInput("");
+    setScreen("prompt");
   }
 
   // ── Run analysis ────────────────────────────────────────────────────────
@@ -780,6 +827,70 @@ export default function TesterPage() {
                     </li>
                   ))}
                 </ol>
+              </div>
+
+              {/* Improve prompt block */}
+              <div className="rounded-xl border border-violet-500/30 bg-violet-500/5 p-5 space-y-4">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="w-5 h-5 text-violet-400" />
+                  <h3 className="font-semibold text-violet-300">Улучшить промпт</h3>
+                </div>
+                <p className="text-sm text-slate-400">
+                  AI перепишет промпт, устранив выявленные проблемы. Добавьте свои замечания, если нужно учесть что-то ещё.
+                </p>
+                <Textarea
+                  value={userComment}
+                  onChange={(e) => setUserComment(e.target.value)}
+                  placeholder="Необязательно: ваши дополнительные замечания к промпту…"
+                  className="bg-slate-900 border-slate-700 text-slate-100 placeholder-slate-600 focus:border-violet-500 resize-none min-h-[80px] text-sm"
+                />
+                <Button
+                  onClick={runImprove}
+                  disabled={improving}
+                  className="bg-violet-600 hover:bg-violet-700 text-white gap-2"
+                >
+                  {improving ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Sparkles className="w-4 h-4" />
+                  )}
+                  {improving ? "Улучшаю промпт…" : "Улучшить промпт"}
+                </Button>
+
+                {/* Improved prompt result */}
+                {improvedPrompt && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="space-y-3"
+                  >
+                    <div className="flex items-center gap-2 text-sm text-emerald-400">
+                      <CheckCircle2 className="w-4 h-4" />
+                      Промпт улучшен
+                    </div>
+                    <pre className="bg-slate-900 border border-slate-700 rounded-lg p-4 text-sm text-slate-300 whitespace-pre-wrap font-mono leading-relaxed max-h-64 overflow-y-auto">
+                      {improvedPrompt}
+                    </pre>
+                    <div className="flex gap-3">
+                      <Button
+                        onClick={applyImprovedPrompt}
+                        className="bg-emerald-600 hover:bg-emerald-700 text-white gap-2"
+                      >
+                        <ArrowRight className="w-4 h-4" />
+                        Применить и тестировать снова
+                      </Button>
+                      <Button
+                        onClick={() => {
+                          navigator.clipboard.writeText(improvedPrompt);
+                        }}
+                        variant="outline"
+                        className="border-slate-600 text-slate-300 hover:text-slate-100 hover:bg-slate-800 gap-2 text-sm"
+                      >
+                        Скопировать
+                      </Button>
+                    </div>
+                  </motion.div>
+                )}
               </div>
 
               {/* Quick actions */}
