@@ -518,60 +518,96 @@ function TesterApp() {
     });
 
     try {
-      // Simple JSON fetch — SSE was unreliable through the Replit proxy
-      const response = await fetch(`${BASE}/api/tester/auto-test`, {
+      // Step 1: start the background job (returns immediately)
+      const startRes = await fetch(`${BASE}/api/tester/auto-test/start`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ systemPrompt, token }),
       });
+      const startData = await startRes.json() as { jobId?: string; error?: string };
+      if (!startRes.ok) throw new Error(startData.error ?? `HTTP ${startRes.status}`);
+      const { jobId } = startData;
+      if (!jobId) throw new Error("Сервер не вернул jobId");
 
-      const data = await response.json() as {
-        recommendations?: string[];
-        improvedPrompt?: string;
-        dialogs?: Array<{ persona: { id: number; name: string }; messages: ChatMessage[] }>;
-        error?: string;
+      // Step 2: poll every 5 seconds until done or error
+      const poll = async (): Promise<void> => {
+        const statusRes = await fetch(`${BASE}/api/tester/auto-test/status/${jobId}`);
+        const statusData = await statusRes.json() as {
+          status: "running" | "done" | "error";
+          phase?: "dialogs" | "analyzing";
+          dialogsDone?: number;
+          recommendations?: string[];
+          improvedPrompt?: string;
+          dialogs?: Array<{ persona: { id: number; name: string }; messages: ChatMessage[] }>;
+          error?: string;
+        };
+
+        if (!statusRes.ok || statusData.status === "error") {
+          throw new Error(statusData.error ?? `HTTP ${statusRes.status}`);
+        }
+
+        if (statusData.status === "running") {
+          // Update progress indicator
+          const phase = statusData.phase ?? "dialogs";
+          const done = statusData.dialogsDone ?? 0;
+          setAutoTestProgress(prev => {
+            if (!prev) return prev;
+            const updated = { ...prev, phase: phase === "analyzing" ? "analyzing" as const : "running" as const };
+            // Mark dialogs as done based on count
+            const dialogIds = [1, 2, 3, 4, 5];
+            const newDialogs = { ...prev.dialogs };
+            dialogIds.forEach((id, idx) => {
+              if (idx < done) {
+                newDialogs[id] = { ...newDialogs[id], status: "done" };
+              } else if (idx === done && phase === "dialogs") {
+                newDialogs[id] = { ...newDialogs[id], status: "running" };
+              }
+            });
+            return { ...updated, dialogs: newDialogs };
+          });
+          // Schedule next poll
+          await new Promise(resolve => setTimeout(resolve, 5000));
+          return poll();
+        }
+
+        // status === "done"
+        const { recommendations, improvedPrompt: newPrompt, dialogs } = statusData;
+
+        if (dialogs?.length) {
+          const newSessions: Session[] = dialogs.map(({ persona, messages }) => ({
+            id: crypto.randomUUID(),
+            date: new Date().toISOString(),
+            promptPreview: `[Авто-тест] ${persona.name}: ${systemPrompt.slice(0, 80).replace(/\n/g, " ")}…`,
+            score: null,
+            systemPrompt,
+            dialog: messages,
+            analysis: null,
+          }));
+          const freshHistory = loadHistory();
+          const updatedHistory = [...newSessions, ...freshHistory].slice(0, 20);
+          setHistory(updatedHistory);
+          saveHistory(updatedHistory);
+        }
+
+        if (recommendations?.length) {
+          setAnalysis(prev => prev ? {
+            ...prev,
+            recommendations,
+          } : {
+            score: 0,
+            what_worked: [],
+            errors: [],
+            prompt_problems: [],
+            recommendations,
+          });
+        }
+
+        if (newPrompt) {
+          setImprovedPrompt(newPrompt);
+        }
       };
 
-      if (!response.ok) {
-        throw new Error(data.error ?? `HTTP ${response.status}`);
-      }
-
-      const { recommendations, improvedPrompt: newPrompt, dialogs } = data;
-
-      // Save all 5 dialogs to history
-      if (dialogs?.length) {
-        const newSessions: Session[] = dialogs.map(({ persona, messages }) => ({
-          id: crypto.randomUUID(),
-          date: new Date().toISOString(),
-          promptPreview: `[Авто-тест] ${persona.name}: ${systemPrompt.slice(0, 80).replace(/\n/g, " ")}…`,
-          score: null,
-          systemPrompt,
-          dialog: messages,
-          analysis: null,
-        }));
-        const freshHistory = loadHistory();
-        const updatedHistory = [...newSessions, ...freshHistory].slice(0, 20);
-        setHistory(updatedHistory);
-        saveHistory(updatedHistory);
-      }
-
-      // Merge recommendations into analysis state
-      if (recommendations?.length) {
-        setAnalysis(prev => prev ? {
-          ...prev,
-          recommendations,
-        } : {
-          score: 0,
-          what_worked: [],
-          errors: [],
-          prompt_problems: [],
-          recommendations,
-        });
-      }
-
-      if (newPrompt) {
-        setImprovedPrompt(newPrompt);
-      }
+      await poll();
 
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));

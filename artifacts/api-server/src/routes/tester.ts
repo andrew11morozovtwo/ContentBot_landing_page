@@ -367,15 +367,38 @@ async function runOneDialog(
   return messages;
 }
 
-// POST /api/tester/auto-test — 5 automated dialogs + analysis, plain JSON response
-router.post("/auto-test", async (req, res) => {
-  const { systemPrompt, token } = req.body as { systemPrompt?: string; token?: string };
+// ─── Background job store ────────────────────────────────────────────────────
 
-  if (!token?.trim()) { res.status(401).json({ error: "API-токен не задан." }); return; }
-  if (!systemPrompt?.trim()) { res.status(400).json({ error: "systemPrompt is required" }); return; }
+interface AutoTestJob {
+  status: "running" | "done" | "error";
+  phase: "dialogs" | "analyzing";
+  dialogs: Array<{ persona: Persona; messages: ChatMessage[] }>;
+  recommendations?: string[];
+  improvedPrompt?: string;
+  error?: string;
+}
 
-  // No-op send for backward compat with runOneDialog signature
-  const send = (_event: string, _data: unknown) => { /* no streaming */ };
+const autoTestJobs = new Map<string, AutoTestJob>();
+
+async function parseModelJson(raw: string): Promise<{ recommendations: string[]; improvedPrompt: string }> {
+  const jsonMatch = raw.match(/\{[\s\S]*\}/);
+  if (!jsonMatch) throw new Error(`Не удалось найти JSON в ответе. Начало: ${raw.slice(0, 200)}`);
+
+  let jsonStr = jsonMatch[0];
+  try {
+    return JSON.parse(jsonStr) as { recommendations: string[]; improvedPrompt: string };
+  } catch {
+    // Model sometimes emits literal newlines inside JSON strings — sanitize
+    jsonStr = jsonStr.replace(/("(?:[^"\\]|\\.)*")/gs, (m) =>
+      m.replace(/\n/g, "\\n").replace(/\r/g, "\\r").replace(/\t/g, "\\t")
+    );
+    return JSON.parse(jsonStr) as { recommendations: string[]; improvedPrompt: string };
+  }
+}
+
+async function runAutoTestJob(jobId: string, systemPrompt: string, token: string) {
+  const job = autoTestJobs.get(jobId)!;
+  const noop = (_e: string, _d: unknown) => {};
 
   try {
     const kbChunks = getAllChunks();
@@ -386,12 +409,13 @@ router.post("/auto-test", async (req, res) => {
     // Run all 5 dialogs in parallel
     const results = await Promise.all(
       PERSONAS.map(async (persona) => {
-        const messages = await runOneDialog(persona, systemPrompt, kbText, token, send, 12);
+        const messages = await runOneDialog(persona, systemPrompt, kbText, token, noop, 12);
+        job.dialogs.push({ persona, messages });
         return { persona, messages };
       })
     );
 
-    // Analyze all 5 dialogs with sol
+    job.phase = "analyzing";
 
     const dialogsText = results
       .map(({ persona, messages }) => {
@@ -437,45 +461,67 @@ ${dialogsText}
 
     const analysisData = JSON.parse(analysisBody) as { choices?: Array<{ message?: { content?: string } }> };
     const raw = analysisData.choices?.[0]?.message?.content?.trim() ?? "";
+    const parsed = await parseModelJson(raw);
 
-    req.log.info({ rawSlice: raw.slice(0, 300) }, "[auto-test] sol raw response");
-
-    const jsonMatch = raw.match(/\{[\s\S]*\}/);
-    if (!jsonMatch) throw new Error(`Не удалось найти JSON в ответе анализатора. Начало ответа: ${raw.slice(0, 200)}`);
-
-    // The model sometimes emits literal newlines inside JSON strings which is invalid.
-    // Sanitize by replacing bare control characters inside string values before parsing.
-    let jsonStr = jsonMatch[0];
-    let parsed: { recommendations: string[]; improvedPrompt: string };
-    try {
-      parsed = JSON.parse(jsonStr) as { recommendations: string[]; improvedPrompt: string };
-    } catch {
-      // Fallback: sanitize control characters inside JSON strings
-      // Replace literal \n / \r / \t that appear inside quoted strings
-      jsonStr = jsonStr.replace(/("(?:[^"\\]|\\.)*")/gs, (match) =>
-        match
-          .replace(/\n/g, "\\n")
-          .replace(/\r/g, "\\r")
-          .replace(/\t/g, "\\t")
-      );
-      try {
-        parsed = JSON.parse(jsonStr) as { recommendations: string[]; improvedPrompt: string };
-      } catch (e2) {
-        throw new Error(`JSON.parse провалился даже после санации: ${String(e2)}. Первые 500 символов: ${jsonStr.slice(0, 500)}`);
-      }
-    }
-
-    res.json({
-      recommendations: parsed.recommendations,
-      improvedPrompt: parsed.improvedPrompt,
-      dialogs: results.map(({ persona, messages }) => ({ persona, messages })),
-    });
+    job.recommendations = parsed.recommendations;
+    job.improvedPrompt = parsed.improvedPrompt;
+    job.status = "done";
 
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    req.log.error({ err }, "[auto-test] error");
-    res.status(502).json({ error: msg });
+    job.status = "error";
+    job.error = err instanceof Error ? err.message : String(err);
   }
+}
+
+// POST /api/tester/auto-test/start — enqueue job, return jobId immediately
+router.post("/auto-test/start", (req, res) => {
+  const { systemPrompt, token } = req.body as { systemPrompt?: string; token?: string };
+
+  if (!token?.trim()) { res.status(401).json({ error: "API-токен не задан." }); return; }
+  if (!systemPrompt?.trim()) { res.status(400).json({ error: "systemPrompt is required" }); return; }
+
+  const jobId = crypto.randomUUID();
+  const job: AutoTestJob = { status: "running", phase: "dialogs", dialogs: [] };
+  autoTestJobs.set(jobId, job);
+
+  // Fire-and-forget — runs in background, no await
+  runAutoTestJob(jobId, systemPrompt, token).catch(() => {});
+
+  // Clean up old jobs (keep last 20)
+  if (autoTestJobs.size > 20) {
+    const oldest = autoTestJobs.keys().next().value;
+    if (oldest) autoTestJobs.delete(oldest);
+  }
+
+  res.json({ jobId });
+});
+
+// GET /api/tester/auto-test/status/:jobId — poll for result
+router.get("/auto-test/status/:jobId", (req, res) => {
+  const job = autoTestJobs.get(req.params.jobId);
+  if (!job) { res.status(404).json({ error: "Задание не найдено. Возможно, сервер был перезапущен." }); return; }
+
+  if (job.status === "running") {
+    res.json({
+      status: "running",
+      phase: job.phase,
+      dialogsDone: job.dialogs.length,
+    });
+    return;
+  }
+
+  if (job.status === "error") {
+    res.status(502).json({ status: "error", error: job.error });
+    return;
+  }
+
+  // done
+  res.json({
+    status: "done",
+    recommendations: job.recommendations,
+    improvedPrompt: job.improvedPrompt,
+    dialogs: job.dialogs.map(({ persona, messages }) => ({ persona, messages })),
+  });
 });
 
 export default router;
