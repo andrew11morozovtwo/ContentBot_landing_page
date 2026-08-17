@@ -224,7 +224,10 @@ ${transcript}
     const connectors = new ReplitConnectors();
     const emailRes = await connectors.proxy("resend", "/emails", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        "Connection-Id": "conn_resend_01M07TXQTYP5GCFY4KQS7GZ8YH",
+      },
       body: JSON.stringify({
         from: "ContentBot <onboarding@resend.dev>",
         to: ["andrew11morozov@gmail.com"],
