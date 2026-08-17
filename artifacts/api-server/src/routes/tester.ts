@@ -5,8 +5,9 @@ import { searchKB, getAllChunks } from "../lib/knowledge-base.js";
 const router: IRouter = Router();
 
 const PROXYAPI_BASE = "https://api.proxyapi.ru/openai/v1";
-const DIALOG_MODEL = "gpt-5.6-luna";   // диалог — быстрая модель
-const ANALYSIS_MODEL = "gpt-5.6-sol";  // анализ и улучшение — мощная модель
+const DIALOG_MODEL = "gpt-5.6-luna";    // диалог — быстрая модель
+const ANALYSIS_MODEL = "gpt-5.6-sol";  // анализ — мощная модель
+const IMPROVE_MODEL = "gpt-5.6-luna";  // улучшение промпта — быстрая (укладывается в таймаут)
 
 // POST /api/tester/auth — verify password
 router.post("/auth", (req, res) => {
@@ -225,7 +226,7 @@ ${commentBlock}
   try {
     const client = new OpenAI({ apiKey: token, baseURL: PROXYAPI_BASE });
     const completion = await client.chat.completions.create({
-      model: ANALYSIS_MODEL,
+      model: IMPROVE_MODEL,
       max_completion_tokens: 4000,
       messages: [{ role: "user", content: improvePrompt }],
     });
