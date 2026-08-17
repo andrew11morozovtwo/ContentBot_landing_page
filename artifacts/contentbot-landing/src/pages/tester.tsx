@@ -27,6 +27,8 @@ import {
   Eye,
   ChevronRight,
   Sparkles,
+  Copy,
+  Check,
 } from "lucide-react";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -184,6 +186,32 @@ function SettingsModal({
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+// ─── CopyButton ──────────────────────────────────────────────────────────
+
+function CopyButton({ text, className = "" }: { text: string; className?: string }) {
+  const [copied, setCopied] = useState(false);
+  function handleCopy() {
+    navigator.clipboard.writeText(text).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    });
+  }
+  return (
+    <button
+      onClick={handleCopy}
+      title="Скопировать"
+      className={`flex items-center gap-1 text-xs px-2 py-1 rounded-md transition-all ${
+        copied
+          ? "text-emerald-400 bg-emerald-500/10"
+          : "text-slate-500 hover:text-slate-300 hover:bg-slate-700/50"
+      } ${className}`}
+    >
+      {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+      {copied ? "Скопировано" : "Копировать"}
+    </button>
   );
 }
 
@@ -499,9 +527,12 @@ export default function TesterPage() {
             />
 
             <div className="mt-4 flex items-center justify-between">
-              <p className="text-xs text-slate-600">
-                {systemPrompt.length} символов · База знаний ContentBot подключена автоматически
-              </p>
+              <div className="flex items-center gap-3">
+                <p className="text-xs text-slate-600">
+                  {systemPrompt.length} символов · База знаний ContentBot подключена автоматически
+                </p>
+                {systemPrompt.trim() && <CopyButton text={systemPrompt} />}
+              </div>
               <Button
                 onClick={() => {
                   if (!systemPrompt.trim()) return;
@@ -575,6 +606,11 @@ export default function TesterPage() {
             </div>
           </div>
           <div className="flex items-center gap-2">
+            {dialog.length > 0 && (
+              <CopyButton
+                text={dialog.map((m) => `${m.role === "user" ? "КЛИЕНТ" : "AI-ПРОДАЖНИК"}: ${m.content}`).join("\n\n")}
+              />
+            )}
             <Button
               variant="ghost"
               size="sm"
@@ -769,15 +805,16 @@ export default function TesterPage() {
                       <span className="text-2xl text-slate-500 pb-1">/10</span>
                     </div>
                   </div>
-                  <div className="text-right">
-                    <Star className={`w-10 h-10 ml-auto ${scoreColor(analysis.score)}`} />
-                    <p className={`text-sm mt-1 ${scoreColor(analysis.score)}`}>
+                  <div className="text-right flex flex-col items-end gap-2">
+                    <Star className={`w-10 h-10 ${scoreColor(analysis.score)}`} />
+                    <p className={`text-sm ${scoreColor(analysis.score)}`}>
                       {analysis.score >= 8
                         ? "Отличный результат"
                         : analysis.score >= 5
                         ? "Есть над чем работать"
                         : "Требует доработки"}
                     </p>
+                    <CopyButton text={`Оценка: ${analysis.score}/10 — ${analysis.score >= 8 ? "Отличный результат" : analysis.score >= 5 ? "Есть над чем работать" : "Требует доработки"}`} />
                   </div>
                 </div>
               </div>
@@ -789,6 +826,7 @@ export default function TesterPage() {
                 items={analysis.what_worked}
                 itemColor="text-emerald-300"
                 dotColor="bg-emerald-500"
+                copyText={`Что получилось хорошо:\n${analysis.what_worked.map((x) => `• ${x}`).join("\n")}`}
               />
 
               {/* Errors */}
@@ -798,6 +836,7 @@ export default function TesterPage() {
                 items={analysis.errors}
                 itemColor="text-red-300"
                 dotColor="bg-red-500"
+                copyText={`Ошибки AI-продажника:\n${analysis.errors.map((x) => `• ${x}`).join("\n")}`}
               />
 
               {/* Prompt problems */}
@@ -807,15 +846,19 @@ export default function TesterPage() {
                 items={analysis.prompt_problems}
                 itemColor="text-amber-300"
                 dotColor="bg-amber-500"
+                copyText={`Проблемы исходного промпта:\n${analysis.prompt_problems.map((x) => `• ${x}`).join("\n")}`}
               />
 
               {/* Recommendations */}
               <div className="rounded-xl border border-blue-500/30 bg-blue-500/5 p-5">
-                <div className="flex items-center gap-2 mb-4">
-                  <Lightbulb className="w-5 h-5 text-blue-400" />
-                  <h3 className="font-semibold text-blue-300">
-                    Конкретные рекомендации по улучшению промпта
-                  </h3>
+                <div className="flex items-center justify-between mb-4">
+                  <div className="flex items-center gap-2">
+                    <Lightbulb className="w-5 h-5 text-blue-400" />
+                    <h3 className="font-semibold text-blue-300">
+                      Конкретные рекомендации по улучшению промпта
+                    </h3>
+                  </div>
+                  <CopyButton text={`Рекомендации по улучшению промпта:\n${analysis.recommendations.map((r, i) => `${i + 1}. ${r}`).join("\n")}`} />
                 </div>
                 <ol className="space-y-3">
                   {analysis.recommendations.map((rec, i) => (
@@ -871,7 +914,7 @@ export default function TesterPage() {
                     <pre className="bg-slate-900 border border-slate-700 rounded-lg p-4 text-sm text-slate-300 whitespace-pre-wrap font-mono leading-relaxed max-h-64 overflow-y-auto">
                       {improvedPrompt}
                     </pre>
-                    <div className="flex gap-3">
+                    <div className="flex gap-3 items-center">
                       <Button
                         onClick={applyImprovedPrompt}
                         className="bg-emerald-600 hover:bg-emerald-700 text-white gap-2"
@@ -879,15 +922,7 @@ export default function TesterPage() {
                         <ArrowRight className="w-4 h-4" />
                         Применить и тестировать снова
                       </Button>
-                      <Button
-                        onClick={() => {
-                          navigator.clipboard.writeText(improvedPrompt);
-                        }}
-                        variant="outline"
-                        className="border-slate-600 text-slate-300 hover:text-slate-100 hover:bg-slate-800 gap-2 text-sm"
-                      >
-                        Скопировать
-                      </Button>
+                      <CopyButton text={improvedPrompt} />
                     </div>
                   </motion.div>
                 )}
@@ -940,18 +975,23 @@ function AnalysisSection({
   items,
   itemColor,
   dotColor,
+  copyText,
 }: {
   icon: React.ReactNode;
   title: string;
   items: string[];
   itemColor: string;
   dotColor: string;
+  copyText?: string;
 }) {
   return (
     <div className="rounded-xl border border-slate-700 bg-slate-900/50 p-5">
-      <div className="flex items-center gap-2 mb-4">
-        {icon}
-        <h3 className="font-semibold text-slate-200">{title}</h3>
+      <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center gap-2">
+          {icon}
+          <h3 className="font-semibold text-slate-200">{title}</h3>
+        </div>
+        {copyText && <CopyButton text={copyText} />}
       </div>
       <ul className="space-y-2.5">
         {items.map((item, i) => (
