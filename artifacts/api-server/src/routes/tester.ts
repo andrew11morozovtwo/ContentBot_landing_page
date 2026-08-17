@@ -5,8 +5,8 @@ import { searchKB } from "../lib/knowledge-base.js";
 const router: IRouter = Router();
 
 const PROXYAPI_BASE = "https://api.proxyapi.ru/openai/v1";
-const DIALOG_MODEL = "gpt-5.6-luna";
-const ANALYSIS_MODEL = "gpt-5.6-sol";
+const DIALOG_MODEL = "gpt-4.1-mini";
+const ANALYSIS_MODEL = "gpt-4.1";
 
 interface ChatMessage {
   role: "user" | "assistant";
