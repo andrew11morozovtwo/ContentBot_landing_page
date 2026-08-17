@@ -64,7 +64,6 @@ router.post("/chat", async (req, res) => {
     const client = new OpenAI({ apiKey: token, baseURL: PROXYAPI_BASE });
     const completion = await client.chat.completions.create({
       model: DIALOG_MODEL,
-      temperature: 0.5,
       max_completion_tokens: 500,
       messages: [
         { role: "system", content: systemWithContext },
@@ -144,7 +143,6 @@ ${dialogText}
     const client = new OpenAI({ apiKey: token, baseURL: PROXYAPI_BASE });
     const completion = await client.chat.completions.create({
       model: ANALYSIS_MODEL,
-      temperature: 0.2,
       max_completion_tokens: 2000,
       messages: [{ role: "user", content: analysisPrompt }],
     });
@@ -228,7 +226,6 @@ ${commentBlock}
     const client = new OpenAI({ apiKey: token, baseURL: PROXYAPI_BASE });
     const completion = await client.chat.completions.create({
       model: ANALYSIS_MODEL,
-      temperature: 0.3,
       max_completion_tokens: 2000,
       messages: [{ role: "user", content: improvePrompt }],
     });
