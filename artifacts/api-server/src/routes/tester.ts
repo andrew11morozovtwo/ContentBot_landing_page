@@ -226,7 +226,7 @@ ${commentBlock}
     const client = new OpenAI({ apiKey: token, baseURL: PROXYAPI_BASE });
     const completion = await client.chat.completions.create({
       model: ANALYSIS_MODEL,
-      max_completion_tokens: 2000,
+      max_completion_tokens: 4000,
       messages: [{ role: "user", content: improvePrompt }],
     });
 
@@ -239,7 +239,8 @@ ${commentBlock}
     res.json({ improvedPrompt });
   } catch (err: unknown) {
     const e = err as Record<string, unknown>;
-    console.error("[tester/improve] ProxyAPI error:", JSON.stringify({ status: e["status"], error: e["error"], message: e["message"] }));
+    // console.log (stdout) чтобы попасть в логи воркфлоу (stderr не виден)
+    console.log("[tester/improve] ProxyAPI error:", JSON.stringify({ status: e["status"], error: e["error"], message: e["message"] }));
     const msg = err instanceof Error ? err.message : String(err);
     res.status(502).json({ error: `Ошибка LLM (${ANALYSIS_MODEL}): ${msg}` });
   }
