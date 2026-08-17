@@ -76,8 +76,10 @@ router.post("/chat", async (req, res) => {
     const reply = completion.choices[0]?.message?.content?.trim() ?? "Ошибка генерации ответа.";
     res.json({ reply });
   } catch (err: unknown) {
+    const e = err as Record<string, unknown>;
+    console.error("[tester/chat] ProxyAPI error:", JSON.stringify({ status: e["status"], error: e["error"], message: e["message"] }));
     const msg = err instanceof Error ? err.message : String(err);
-    res.status(502).json({ error: `Ошибка LLM: ${msg}` });
+    res.status(502).json({ error: `Ошибка LLM (${DIALOG_MODEL}): ${msg}` });
   }
 });
 
@@ -159,8 +161,10 @@ ${dialogText}
     const analysis = JSON.parse(jsonMatch[0]);
     res.json(analysis);
   } catch (err: unknown) {
+    const e = err as Record<string, unknown>;
+    console.error("[tester/analyze] ProxyAPI error:", JSON.stringify({ status: e["status"], error: e["error"], message: e["message"] }));
     const msg = err instanceof Error ? err.message : String(err);
-    res.status(502).json({ error: `Ошибка LLM: ${msg}` });
+    res.status(502).json({ error: `Ошибка LLM (${ANALYSIS_MODEL}): ${msg}` });
   }
 });
 
@@ -237,8 +241,10 @@ ${commentBlock}
 
     res.json({ improvedPrompt });
   } catch (err: unknown) {
+    const e = err as Record<string, unknown>;
+    console.error("[tester/improve] ProxyAPI error:", JSON.stringify({ status: e["status"], error: e["error"], message: e["message"] }));
     const msg = err instanceof Error ? err.message : String(err);
-    res.status(502).json({ error: `Ошибка LLM: ${msg}` });
+    res.status(502).json({ error: `Ошибка LLM (${ANALYSIS_MODEL}): ${msg}` });
   }
 });
 
