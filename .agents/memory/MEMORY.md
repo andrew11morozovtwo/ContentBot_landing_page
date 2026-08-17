@@ -1,0 +1,1 @@
+- [Resend connector proxy bug](resend-connector-proxy.md) — Replit connector proxy не инжектирует API ключ Resend; использовать resend npm SDK с RESEND_API_KEY секретом напрямую.
