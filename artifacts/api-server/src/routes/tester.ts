@@ -65,7 +65,7 @@ router.post("/chat", async (req, res) => {
     const completion = await client.chat.completions.create({
       model: DIALOG_MODEL,
       temperature: 0.5,
-      max_tokens: 500,
+      max_completion_tokens: 500,
       messages: [
         { role: "system", content: systemWithContext },
         ...(history || []).slice(-14) as Array<{ role: "user" | "assistant"; content: string }>,
@@ -145,7 +145,7 @@ ${dialogText}
     const completion = await client.chat.completions.create({
       model: ANALYSIS_MODEL,
       temperature: 0.2,
-      max_tokens: 2000,
+      max_completion_tokens: 2000,
       messages: [{ role: "user", content: analysisPrompt }],
     });
 
@@ -229,7 +229,7 @@ ${commentBlock}
     const completion = await client.chat.completions.create({
       model: ANALYSIS_MODEL,
       temperature: 0.3,
-      max_tokens: 2000,
+      max_completion_tokens: 2000,
       messages: [{ role: "user", content: improvePrompt }],
     });
 
