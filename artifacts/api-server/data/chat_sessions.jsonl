@@ -86,3 +86,7 @@
 {"sessionId":"1c4dba11-b00a-4a46-a2dc-86c7fbc80435","timestamp":"2026-08-17T13:26:55.130Z","role":"assistant","text":"Я могу помочь только с вопросами о ContentBot и контент-маркетинге для экспертов. По другим темам рекомендую обратиться к профильным источникам. Если есть вопросы по нашему продукту, буду рад помочь!","event":"message"}
 {"sessionId":"1c4dba11-b00a-4a46-a2dc-86c7fbc80435","timestamp":"2026-08-17T13:27:21.047Z","role":"user","text":"Когда ума нет. А тока Сила.","event":"message"}
 {"sessionId":"1c4dba11-b00a-4a46-a2dc-86c7fbc80435","timestamp":"2026-08-17T13:27:23.215Z","role":"assistant","text":"Если у вас есть вопросы по ContentBot или созданию контента для экспертов, я с радостью помогу! 😊","event":"message"}
+{"sessionId":"1c4dba11-b00a-4a46-a2dc-86c7fbc80435","timestamp":"2026-08-18T09:11:34.520Z","role":"user","text":"добрый день","event":"message"}
+{"sessionId":"1c4dba11-b00a-4a46-a2dc-86c7fbc80435","timestamp":"2026-08-18T09:11:36.777Z","role":"assistant","text":"Добрый день! Как вас зовут? И как удобнее связаться — Telegram или телефон?","event":"message"}
+{"sessionId":"1c4dba11-b00a-4a46-a2dc-86c7fbc80435","timestamp":"2026-08-18T09:12:25.797Z","role":"user","text":"я бы хотел узнать о условиях партерства.","event":"message"}
+{"sessionId":"1c4dba11-b00a-4a46-a2dc-86c7fbc80435","timestamp":"2026-08-18T09:12:27.431Z","role":"assistant","text":"К сожалению, в базе знаний нет информации об условиях партнёрства. Рекомендую написать напрямую Андрею: @andrew7812 — он сможет уточнить все детали.","event":"message"}

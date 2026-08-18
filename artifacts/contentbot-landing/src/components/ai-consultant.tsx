@@ -1,12 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Send, Loader2, Sparkles, Settings, RotateCcw, Eye, EyeOff } from "lucide-react";
-import { Button } from "@/components/ui/button";
-
-// ─── Token storage (obfuscated in localStorage) ───────────────────────────────
-const TOKEN_KEY = "__cb_tok__";
-function saveToken(t: string) { try { localStorage.setItem(TOKEN_KEY, btoa(unescape(encodeURIComponent(t)))); } catch {} }
-function loadToken(): string { try { return decodeURIComponent(escape(atob(localStorage.getItem(TOKEN_KEY) ?? ""))); } catch { return ""; } }
+import { X, Send, Loader2, Sparkles, RotateCcw } from "lucide-react";
 
 // ─── Session ID (per browser tab) ─────────────────────────────────────────────
 function getSessionId(): string {
@@ -26,79 +20,6 @@ const WELCOME: Message = {
 
 const API_BASE = "/api";
 
-// ─── Settings modal ───────────────────────────────────────────────────────────
-function SettingsModal({ onClose }: { onClose: () => void }) {
-  const [token, setToken] = useState("");
-  const [show, setShow] = useState(false);
-  const [saved, setSaved] = useState(false);
-
-  function handleSave() {
-    saveToken(token.trim());
-    setSaved(true);
-    setTimeout(onClose, 800);
-  }
-
-  return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
-      onClick={onClose}
-    >
-      <motion.div
-        initial={{ scale: 0.95, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
-        exit={{ scale: 0.95, opacity: 0 }}
-        transition={{ type: "spring", stiffness: 300, damping: 28 }}
-        className="bg-background rounded-2xl shadow-2xl w-full max-w-sm p-6 pointer-events-auto"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between mb-5">
-          <h2 className="font-semibold text-base">Настройки</h2>
-          <button onClick={onClose} className="w-7 h-7 flex items-center justify-center rounded-full text-muted-foreground hover:text-foreground hover:bg-muted transition-colors">
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        <label className="block text-sm font-medium text-foreground mb-2">
-          Токен ProxyAPI
-        </label>
-        <div className="relative">
-          <input
-            type={show ? "text" : "password"}
-            value={token}
-            onChange={(e) => setToken(e.target.value)}
-            placeholder="sk-..."
-            className="w-full px-3 py-2.5 pr-10 text-sm border border-border rounded-lg bg-muted/30 outline-none focus:ring-2 focus:ring-primary/40"
-          />
-          <button
-            type="button"
-            onClick={() => setShow((s) => !s)}
-            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-          >
-            {show ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-          </button>
-        </div>
-        <p className="mt-2 text-xs text-muted-foreground">
-          Получить токен:{" "}
-          <a href="https://proxyapi.ru/docs" target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-2">
-            Документация ProxyAPI
-          </a>
-        </p>
-
-        <Button
-          className="w-full mt-5"
-          disabled={!token.trim() || saved}
-          onClick={handleSave}
-        >
-          {saved ? "✅ Сохранено" : "Сохранить"}
-        </Button>
-      </motion.div>
-    </motion.div>
-  );
-}
-
 // ─── Main component ───────────────────────────────────────────────────────────
 interface AiConsultantProps { open: boolean; onClose: () => void; }
 
@@ -106,7 +27,6 @@ export function AiConsultant({ open, onClose }: AiConsultantProps) {
   const [messages, setMessages] = useState<Message[]>([WELCOME]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -120,10 +40,10 @@ export function AiConsultant({ open, onClose }: AiConsultantProps) {
   }, [messages, loading]);
 
   useEffect(() => {
-    const handler = (e: KeyboardEvent) => { if (e.key === "Escape" && !settingsOpen) handleClose(); };
+    const handler = (e: KeyboardEvent) => { if (e.key === "Escape") handleClose(); };
     if (open) window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [open, onClose, settingsOpen]);
+  }, [open, messages]);
 
   const buildHistory = () =>
     messages.slice(1).map((m) => ({ role: m.role, content: m.text }));
@@ -131,13 +51,6 @@ export function AiConsultant({ open, onClose }: AiConsultantProps) {
   const sendMessage = async () => {
     const text = input.trim();
     if (!text || loading) return;
-
-    const token = loadToken();
-    if (!token) {
-      setSettingsOpen(true);
-      setError("Введите токен ProxyAPI в настройках (шестерёнка).");
-      return;
-    }
 
     const userMsg: Message = { id: Date.now(), role: "user", text };
     setMessages((prev) => [...prev, userMsg]);
@@ -153,7 +66,6 @@ export function AiConsultant({ open, onClose }: AiConsultantProps) {
           message: text,
           sessionId: getSessionId(),
           history: buildHistory(),
-          token,
         }),
       });
 
@@ -178,15 +90,13 @@ export function AiConsultant({ open, onClose }: AiConsultantProps) {
 
   // Fire-and-forget: send session report if there's a real conversation
   const sendReport = (msgs: Message[]) => {
-    const realMsgs = msgs.filter((m) => m.id !== 0); // exclude welcome message
+    const realMsgs = msgs.filter((m) => m.id !== 0);
     if (realMsgs.length === 0) return;
-    const token = loadToken();
-    if (!token) return;
     const history = msgs.map((m) => ({ role: m.role, text: m.text }));
     fetch(`${API_BASE}/chat/session-report`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ history, token, sessionId: getSessionId() }),
+      body: JSON.stringify({ history, sessionId: getSessionId() }),
     }).catch(() => {});
   };
 
@@ -250,14 +160,6 @@ export function AiConsultant({ open, onClose }: AiConsultantProps) {
                   className="flex items-center justify-center w-8 h-8 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
                 >
                   <RotateCcw className="w-4 h-4" />
-                </button>
-                {/* Settings */}
-                <button
-                  onClick={() => setSettingsOpen(true)}
-                  title="Настройки (токен ProxyAPI)"
-                  className="flex items-center justify-center w-8 h-8 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-                >
-                  <Settings className="w-4 h-4" />
                 </button>
                 {/* Close */}
                 <button
@@ -345,11 +247,6 @@ export function AiConsultant({ open, onClose }: AiConsultantProps) {
               </div>
             </div>
           </motion.div>
-
-          {/* Settings modal (z-60, above dialog) */}
-          <AnimatePresence>
-            {settingsOpen && <SettingsModal onClose={() => setSettingsOpen(false)} />}
-          </AnimatePresence>
         </>
       )}
     </AnimatePresence>

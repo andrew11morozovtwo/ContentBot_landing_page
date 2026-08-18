@@ -31,19 +31,20 @@ interface ChatMessage {
 
 // POST /api/chat
 router.post("/", async (req, res) => {
-  const { message, sessionId, history, token } = req.body as {
+  const { message, sessionId, history } = req.body as {
     message?: string;
     sessionId?: string;
     history?: ChatMessage[];
-    token?: string;
   };
+
+  const token = process.env.PROXYAPI_KEY;
 
   if (!message?.trim()) {
     res.status(400).json({ error: "message is required" });
     return;
   }
   if (!token?.trim()) {
-    res.status(401).json({ error: "ProxyAPI token not configured. Open settings (gear icon) and enter your token." });
+    res.status(503).json({ error: "ProxyAPI key not configured on server." });
     return;
   }
   if (!isKBLoaded()) {
@@ -104,18 +105,19 @@ router.post("/reset", (req, res) => {
 // POST /api/chat/session-report
 // Analyzes the finished dialog and emails a report to the owner.
 router.post("/session-report", async (req, res) => {
-  const { history, token, sessionId } = req.body as {
+  const { history, sessionId } = req.body as {
     history?: Array<{ role: string; text: string }>;
-    token?: string;
     sessionId?: string;
   };
+
+  const token = process.env.PROXYAPI_KEY;
 
   if (!history || history.length === 0) {
     res.status(400).json({ error: "history is required" });
     return;
   }
   if (!token?.trim()) {
-    res.status(400).json({ error: "token is required" });
+    res.status(503).json({ error: "ProxyAPI key not configured on server." });
     return;
   }
 
