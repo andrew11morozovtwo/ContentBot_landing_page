@@ -104,10 +104,18 @@ router.post("/reset", (req, res) => {
 
 // POST /api/chat/session-report
 // Analyzes the finished dialog and emails a report to the owner.
+const SRC_LABELS: Record<string, string> = {
+  vk_personal: "Личные сообщения VK",
+  tg_channel:  "Пост в Telegram-канале",
+  vk_wall:     "Пост на стене VK",
+  partner:     "Партнёрское размещение",
+};
+
 router.post("/session-report", async (req, res) => {
-  const { history, sessionId } = req.body as {
+  const { history, sessionId, src } = req.body as {
     history?: Array<{ role: string; text: string }>;
     sessionId?: string;
+    src?: string;
   };
 
   const token = process.env.PROXYAPI_KEY;
@@ -177,6 +185,8 @@ ${transcript}
   // Format email HTML
   const sessionLabel = sessionId ? `<code style="font-size:12px;color:#888">${sessionId}</code>` : "—";
   const dateStr = new Date().toLocaleString("ru-RU", { timeZone: "Europe/Moscow" });
+  const srcLabel = src ? (SRC_LABELS[src] ?? src) : "прямой заход / неизвестно";
+  const srcBadge = `<div style="display:inline-block;margin-top:8px;padding:4px 12px;border-radius:20px;background:#f0fdf4;border:1px solid #86efac;font-size:13px;color:#166534">📍 ${srcLabel}</div>`;
   const transcriptHtml = history
     .map((m) => {
       const isUser = m.role === "user";
@@ -206,6 +216,7 @@ ${transcript}
     <h1 style="margin:0;font-size:20px">📋 Отчёт о диалоге</h1>
     <p style="margin:6px 0 0;opacity:.85;font-size:14px">ContentBot AI-консультант · ${dateStr} МСК</p>
     <p style="margin:4px 0 0;opacity:.7;font-size:12px">Сессия: ${sessionLabel}</p>
+    ${srcBadge}
   </div>
   <div style="padding:24px 32px">
     <h2 style="margin:0 0 16px;font-size:16px;color:#6366f1">🧠 Анализ AI</h2>

@@ -9,6 +9,15 @@ function getSessionId(): string {
   return sid;
 }
 
+// ─── Traffic source from URL ?src= ────────────────────────────────────────────
+function getTrafficSource(): string {
+  try {
+    return new URLSearchParams(window.location.search).get("src") ?? "";
+  } catch {
+    return "";
+  }
+}
+
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface Message { id: number; role: "assistant" | "user"; text: string; }
 
@@ -96,7 +105,7 @@ export function AiConsultant({ open, onClose }: AiConsultantProps) {
     fetch(`${API_BASE}/chat/session-report`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ history, sessionId: getSessionId() }),
+      body: JSON.stringify({ history, sessionId: getSessionId(), src: getTrafficSource() }),
     }).catch(() => {});
   };
 
