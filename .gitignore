@@ -47,3 +47,10 @@ Thumbs.db
 # Replit
 .cache/
 .local/
+
+# Sensitive runtime data (user conversations — never commit)
+artifacts/api-server/data/chat_sessions.jsonl
+
+# Environment files
+.env
+.env.*
