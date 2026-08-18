@@ -50,7 +50,7 @@ export default function Home() {
           <div className="flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-2">
             <span className="font-bold text-foreground text-sm sm:text-base">ContentBot</span>
             <span className="hidden sm:inline text-muted-foreground/40">·</span>
-            <span className="text-xs sm:text-sm text-muted-foreground hidden sm:block">Андрей Морозов — бот для упаковки контента экспертов</span>
+            <span className="text-xs sm:text-sm text-muted-foreground hidden sm:block">AI-бот для контента экспертов</span>
           </div>
           <a 
             href={TELEGRAM_URL} 
