@@ -357,10 +357,8 @@ export default function Home() {
                     ))}
                   </ul>
 
-                  <Button asChild variant={plan.featured ? "secondary" : "outline"} className="w-full mt-auto">
-                    <a href={TELEGRAM_URL} target="_blank" rel="noopener noreferrer">
-                      Выбрать тариф
-                    </a>
+                  <Button variant={plan.featured ? "secondary" : "outline"} className="w-full mt-auto" onClick={() => setConsultantOpen(true)}>
+                    Включить AI консультанта
                   </Button>
                 </motion.div>
               ))}
