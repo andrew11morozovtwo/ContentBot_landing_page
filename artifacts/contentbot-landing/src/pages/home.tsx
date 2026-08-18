@@ -367,10 +367,8 @@ export default function Home() {
             </motion.div>
 
             <motion.div variants={fadeUp} className="text-center">
-              <Button asChild size="lg" className="rounded-full">
-                <a href={TELEGRAM_URL} target="_blank" rel="noopener noreferrer">
-                  Запустить бота <ArrowRight className="ml-2 w-5 h-5" />
-                </a>
+              <Button size="lg" className="rounded-full" onClick={() => setConsultantOpen(true)}>
+                Включить AI консультанта <ArrowRight className="ml-2 w-5 h-5" />
               </Button>
             </motion.div>
           </div>
