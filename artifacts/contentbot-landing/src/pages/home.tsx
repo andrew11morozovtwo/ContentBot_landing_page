@@ -446,10 +446,8 @@ export default function Home() {
       {/* 8. Footer */}
       <footer className="py-12 border-t border-border bg-background">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col items-center justify-center gap-6 text-center">
-          <Button asChild variant="outline" className="rounded-full bg-background">
-            <a href={TELEGRAM_URL} target="_blank" rel="noopener noreferrer">
-              Запустить бота <ArrowRight className="ml-2 w-4 h-4" />
-            </a>
+          <Button variant="outline" className="rounded-full bg-background" onClick={() => setConsultantOpen(true)}>
+            Включить AI консультанта <ArrowRight className="ml-2 w-4 h-4" />
           </Button>
           <p className="text-sm text-muted-foreground">
             © ContentBot 2026
