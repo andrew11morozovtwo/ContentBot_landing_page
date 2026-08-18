@@ -302,7 +302,8 @@ export default function Home() {
                   price: "20 000 ₽",
                   desktop: "10 постов/мес · 1 тон бренда · базовые шаблоны · ручной автопостинг · 1 правка/пост · без аналитики · 1 мес сопровождение · запуск 3–5 дней · поддержка 5 000 ₽/мес · ИИ-сервисы включено",
                   mobile: "10 постов в месяц · 1 тон бренда, базовые шаблоны · Ручной автопостинг, 1 правка на пост · Запуск за 3–5 дней · Поддержка: 5 000 ₽/мес",
-                  featured: false
+                  featured: false,
+                  tgText: "Добрый день. меня заинтересовал тариф базовый ContentBot. Свяжитесь со мной, пожалуйста."
                 },
                 {
                   name: "Стандартный",
@@ -358,7 +359,7 @@ export default function Home() {
                   </ul>
 
                   <Button asChild variant={plan.featured ? "secondary" : "outline"} className="w-full mt-auto">
-                    <a href={TELEGRAM_URL} target="_blank" rel="noopener noreferrer">
+                    <a href={plan.tgText ? `${TELEGRAM_URL}?text=${encodeURIComponent(plan.tgText)}` : TELEGRAM_URL} target="_blank" rel="noopener noreferrer">
                       Выбрать тариф
                     </a>
                   </Button>
