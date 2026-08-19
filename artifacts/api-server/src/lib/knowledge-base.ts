@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { createHash } from "node:crypto";
 
 // Works in both dev (dist/ → ../data) and production (same dist/ → ../data)
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -14,8 +15,15 @@ export interface Chunk {
   tokens: Set<string>;
 }
 
+export interface RetrievedChunk {
+  id: number;
+  version: string;
+  text: string;
+}
+
 let chunks: Chunk[] = [];
 let kbLoaded = false;
+let kbVersion = "unloaded";
 
 function tokenize(text: string): string[] {
   return text
@@ -58,8 +66,9 @@ export function loadKnowledgeBase(): void {
   }
   const text = fs.readFileSync(KB_FILE, "utf-8");
   chunks = buildChunks(text);
+  kbVersion = createHash("sha256").update(text).digest("hex").slice(0, 12);
   kbLoaded = true;
-  console.log(`[KB] Loaded ${chunks.length} chunks from knowledge base.`);
+  console.log(`[KB] Loaded ${chunks.length} chunks from knowledge base (version ${kbVersion}).`);
 }
 
 /** Save a new KB file and reload */
@@ -69,12 +78,14 @@ export function replaceKnowledgeBase(content: string): void {
   loadKnowledgeBase();
 }
 
-/** BM25-style retrieval: returns top-K most relevant chunks */
-export function searchKB(query: string, topK = 5): string[] {
+/** BM25-style retrieval with stable source identifiers for commercial answers. */
+export function searchKBWithSources(query: string, topK = 5): RetrievedChunk[] {
   if (!kbLoaded || chunks.length === 0) return [];
 
   const queryTokens = tokenize(query);
-  if (queryTokens.length === 0) return chunks.slice(0, topK).map((c) => c.text);
+  if (queryTokens.length === 0) {
+    return chunks.slice(0, topK).map((chunk) => ({ id: chunk.id, version: kbVersion, text: chunk.text }));
+  }
 
   // Score each chunk by term frequency overlap
   const scores = chunks.map((chunk) => {
@@ -95,7 +106,15 @@ export function searchKB(query: string, topK = 5): string[] {
   });
 
   scores.sort((a, b) => b.score - a.score);
-  return scores.slice(0, topK).filter((s) => s.score > 0).map((s) => s.chunk.text);
+  return scores
+    .slice(0, topK)
+    .filter((score) => score.score > 0)
+    .map((score) => ({ id: score.chunk.id, version: kbVersion, text: score.chunk.text }));
+}
+
+/** Convenience wrapper for non-commercial callers that only need text. */
+export function searchKB(query: string, topK = 5): string[] {
+  return searchKBWithSources(query, topK).map((chunk) => chunk.text);
 }
 
 /** Return all chunks as text (for large-context models) */

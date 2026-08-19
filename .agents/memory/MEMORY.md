@@ -1,1 +1,8 @@
 - [Resend connector proxy bug](resend-connector-proxy.md) — Replit connector proxy не инжектирует API ключ Resend; использовать resend npm SDK с RESEND_API_KEY секретом напрямую.
+- [Sol analysis settings](sol-analysis-settings.md) — модель gpt-5.6-sol в ProxyAPI принимает только параметры по умолчанию для temperature.
+- [Tester disabled, GPT calls retained](tester-disabled.md) — публичные маршруты `/tester` отключены, исходник вызовов GPT сохранён для будущего использования.
+- [Handoff delivery confirmation](handoff-delivery-confirmation.md) — статус SENT допустим только для сохранённого подтверждения, совпадающего с текущим контактом и каналом.
+- [Awaiting contact guard](awaiting-contact-guard.md) — HOT-лид не готов к передаче, пока не получен контакт выбранного канала.
+- [Supported contact channels](supported-contact-channels.md) — внешний канал не заменяет подтверждённый телефон или Telegram без явного нового выбора.
+- [Consultant voice](consultant-voice.md) — AI-консультант ContentBot отвечает от лица мужчины.
+- [Commercial claim guard](commercial-claim-guard.md) — чувствительные схемы оплаты и гарантии не должны зависеть от свободной генерации модели.

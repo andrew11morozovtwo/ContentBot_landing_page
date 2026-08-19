@@ -24,7 +24,7 @@ interface Message { id: number; role: "assistant" | "user"; text: string; }
 const WELCOME: Message = {
   id: 0,
   role: "assistant",
-  text: "Привет! Я AI-консультант ContentBot — помогу подобрать тариф и ответить на вопросы перед покупкой.\n\nКак вас зовут и как удобнее связаться — Telegram или телефон?",
+  text: "Привет! Я AI-консультант ContentBot — помогу подобрать тариф и ответить на вопросы перед покупкой.\n\nКак вас зовут?",
 };
 
 const API_BASE = "/api";
@@ -75,6 +75,7 @@ export function AiConsultant({ open, onClose }: AiConsultantProps) {
           message: text,
           sessionId: getSessionId(),
           history: buildHistory(),
+          src: getTrafficSource(),
         }),
       });
 
